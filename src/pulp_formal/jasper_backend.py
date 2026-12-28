@@ -226,7 +226,8 @@ def run(job, name, body, timeout):
                         'set_prove_time_limit {}s'.format(job.timeout),
                         PROCS, body, 'exit -force', ''])
     (wd / (name + '.tcl')).write_text(script)
-    rc, out = run_cmd(job.jasper + ['-batch', '-tcl', name + '.tcl'], wd, timeout)
+    rc, out = run_cmd(job.jasper + ['-batch', '-tcl', name + '.tcl'], wd, timeout,
+                      record=wd / 'command.sh')
     log = wd / (name + '.log')
     log.write_text(out)
     results = wd / RESULTS

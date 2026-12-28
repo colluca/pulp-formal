@@ -1,0 +1,58 @@
+# Copyright 2026 ETH Zurich and University of Bologna.
+# Solderpad Hardware License, Version 0.51, see LICENSE for details.
+# SPDX-License-Identifier: SHL-0.51
+
+# Follows docs/tutorial.md in the Docker image, as a reader would: builds the image, runs the
+# commands of the tutorial, and checks that it shows what they give. The image takes sv2lean from
+# the main branch of its repository, so this also runs every week, to notice when a change there
+# breaks the tutorial.
+
+name: tutorial
+
+on:
+  push:
+    branches:
+      - main
+    paths: &paths
+      - .github/workflows/tutorial.yml
+      - Dockerfile
+      - docs/tutorial.md
+      - examples/**
+      - pyproject.toml
+      - src/**
+      - tests/run_tutorial.py
+      - uv.lock
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tutorial:
+    name: Tutorial
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      # The image that the Dockerfile copies Yosys from takes 16.5 GB. It is only pulled if the
+      # layers with Yosys are not in the cache.
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build the image (docker build)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: pulp-formal
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha
+      - name: Follow the tutorial (run_tutorial.py)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" pulp-formal \
+            bash -c 'cp -r /src/docs /src/examples /src/tests . && python3 tests/run_tutorial.py'

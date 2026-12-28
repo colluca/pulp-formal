@@ -4,30 +4,27 @@
 """End-to-end tests of the `sv2lean` backend on `cc_binary_to_gray`, with its free parameter.
 
 They run `pulp-formal prepare` and `prove --backend sv2lean` on a copy of the fixture IP, with its
-checked-in proofs, and on the example IP of the tutorial. They are `sv2lean_only`: they need
-sv2lean (on the path, or installed next to pulp-formal), Lake and sv2lean's built Lean package."""
+checked-in proofs. They are `sv2lean_only`: they need sv2lean (on the path, or installed next to
+pulp-formal), Lake and sv2lean's built Lean package."""
 
 import shutil
-from pathlib import Path
 
 import pytest
 
 from pulp_formal.report import UNVERIFIED, VERIFIED
 
-from conftest import FIXTURES, FixtureRun
+from conftest import FixtureRun
 from test_lean_admission import SV2LEAN, lake
-
-EXAMPLES = Path(__file__).resolve().parents[1] / 'examples'
 
 OBLIGATIONS = ('interface', 'fragment', 'spec.domain_determinism', 'spec.determinism',
                'spec.domain', 'conformance')
 
 
 class Run(FixtureRun):
-    """pulp-formal on a copy of the IP `dut`, in the directory of the same name in `parent`."""
+    """pulp-formal on a copy of cc_binary_to_gray."""
 
-    def __init__(self, tmp_path, dut='cc_binary_to_gray', parent=FIXTURES):
-        super().__init__(tmp_path, dut, dut, 'sv2lean', parent)
+    def __init__(self, tmp_path):
+        super().__init__(tmp_path, 'cc_binary_to_gray', 'cc_binary_to_gray', 'sv2lean')
 
     def lean(self, cmd):
         """Run `prepare`, or `prove --backend sv2lean`."""
@@ -78,17 +75,6 @@ def test_checked_in_proofs_are_accepted_for_every_legal_width(tmp_path):
     assert report['domain']['scope_grid_unused'] == {'Width': {'range': [1, 64]}}
     # One free job, never one per configuration.
     assert {o.get('config') for o in report['obligations']} - {None} == {'free'}
-
-
-@pytest.mark.sv2lean_only
-def test_the_proofs_of_the_tutorial_are_accepted(tmp_path):
-    """The proofs of examples/cc_lzc, which the tutorial checks. There Bender writes the file
-    list; here the test does, so that it does not need Bender."""
-    run = Run(tmp_path, 'cc_lzc', EXAMPLES)
-    run.flist.write_text('rtl/cc_pkg.sv\nrtl/cc_lzc.sv\nspec/cc_lzc_spec.sv\n')
-    rc, out = run.lean('prove')
-    assert rc == 0, out
-    assert run.report()['claim'] == VERIFIED
 
 
 @pytest.mark.sv2lean_only

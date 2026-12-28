@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: SHL-0.51
 """Subprocess helpers, and HDL source files."""
 
+import os
+import shlex
 import subprocess
 
 # Files that hold HDL sources.
@@ -12,8 +14,15 @@ HDL_SUFFIXES = ('.sv', '.svh', '.v', '.vh')
 DEFINES = ('SYNTHESIS',)
 
 
-def run_cmd(cmd, cwd, timeout, env=None):
-    """Run a command; returns (returncode, or None on timeout, and the combined output)."""
+def run_cmd(cmd, cwd, timeout, env=None, record=None):
+    """Run a command; returns (returncode, or None on timeout, and the combined output).
+    `record` is a file in `cwd` to write the command to first, as a shell script that runs it
+    again from there, also without the environment variables that `env` leaves out."""
+    if record is not None:
+        unset = [] if env is None else sorted(set(os.environ) - set(env))
+        lines = [['unset', name] for name in unset] + [cmd]
+        record.write_text(''.join(
+            ' '.join(shlex.quote(arg) for arg in line) + '\n' for line in lines))
     try:
         p = subprocess.run(cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            timeout=timeout, universal_newlines=True, env=env)

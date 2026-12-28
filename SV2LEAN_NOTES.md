@@ -542,7 +542,8 @@ first of python3.13, 3.12, 3.11 on the path, or python3), so the legacy one is u
 ### M1.9 `cc_lzc` (2026-12-28)
 
 The second IP proven for all parameters, `VERIFIED` for every legal `Width` and both values of
-`Mode`; it is the example of the [tutorial](docs/tutorial.md).
+`Mode`. Its proofs are in common_cells. The [tutorial](docs/tutorial.md) proves a simpler counter,
+`tzc`.
 
 - The canonical spec gained the assumption `legal_width`, that of `cc_binary_to_gray_spec`:
   a change of the spec, **to be reviewed**.

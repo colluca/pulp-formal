@@ -26,13 +26,13 @@ def obligations(kind, configs, status=None):
 
 
 def report(claim, kind=None, obs=(), proven=(), declared=0, module='x'):
-    r = {'claim': claim, 'obligations': [{'id': 'scope', 'status': PROVEN}] + list(obs)}
+    r = {'claim': claim, 'obligations': list(obs)}
     if kind:
         r['spec'] = {'module': module, 'kind': kind}
         r['domain'] = {'parameters': {}, 'declared_configurations': declared,
                        'proven_configurations': list(proven)}
     else:
-        r['obligations'][0]['status'] = ERROR
+        r['obligations'] = [{'id': 'scope', 'status': ERROR}]
     return r
 
 

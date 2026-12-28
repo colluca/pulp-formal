@@ -61,13 +61,11 @@ def backend(request):
 
 class FixtureRun:
     """Runs pulp-formal on a copy of the fixture `name` in a temporary directory, with
-    `dut` as the DUT by default, with the backend `backend`. `parent` is the directory of the
-    fixture."""
+    `dut` as the DUT by default, with the backend `backend`."""
 
-    def __init__(self, tmp_path, name='lzc', dut='fixture_lzc', backend='yosys', parent=FIXTURES):
+    def __init__(self, tmp_path, name='lzc', dut='fixture_lzc', backend='yosys'):
         self.root = tmp_path / 'ip'
-        shutil.copytree(str(parent / name), str(self.root),
-                        ignore=shutil.ignore_patterns('build'))
+        shutil.copytree(str(FIXTURES / name), str(self.root))
         self.scope = self.root / 'scope.yaml'
         self.flist = self.root / 'sources.f'
         self.builddir = tmp_path / 'build'

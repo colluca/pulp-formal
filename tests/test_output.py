@@ -4,7 +4,9 @@
 """The files that a run writes to the output directory of an IP."""
 
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -55,3 +57,16 @@ def test_yosys_sets_the_parameters_of_the_shared_harness(fx):
             # The input of the elaborated harness is that wide.
             model = (cfg / ob / 'sby' / 'model' / 'design.il').read_text()
             assert re.findall(r'wire width (\d+) input', model) == [str(width)]
+
+
+@pytest.mark.yosys_only
+def test_the_recorded_command_repeats_the_proof(fx, monkeypatch):
+    # SymbiYosys must not see $YOSYS, also when its command is repeated.
+    monkeypatch.setenv('YOSYS', 'env ' + os.environ.get('YOSYS', 'yosys'))
+    rc, _ = fx.prove('2')
+    assert rc == 0
+    monkeypatch.setenv('YOSYS', 'false')
+    proof = fx.builddir / fx.dut / 'Leading-1_Width-2' / 'conformance'
+    (proof / 'sby' / 'status').unlink()
+    subprocess.run(['sh', 'command.sh'], cwd=str(proof), check=True)
+    assert (proof / 'sby' / 'status').read_text().split()[0] == 'PASS'

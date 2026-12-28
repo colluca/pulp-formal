@@ -7,7 +7,7 @@ pytest [--backend jasper|sv2lean]                # or, in an environment with pu
 
 Tests of one backend are marked `yosys_only`, `jasper_only` or `sv2lean_only`, and are skipped with the others.
 Most fixture IPs have no Lean proofs, so with `--backend sv2lean` the tests on them are skipped.
-The Lean tests run on `cc_binary_to_gray`, and check the proofs of the [tutorial](tutorial.md)'s example IP too.
+The Lean tests run on `cc_binary_to_gray`.
 They need Lake, and [sv2lean](usage.md#backends) with its Lean package built: it must be on the path, or given to `make` as `SV2LEAN=<sv2lean>/.venv/bin/sv2lean`.
 
 The tests use their own fixture IPs, in [`tests/fixtures/`](../tests/fixtures).

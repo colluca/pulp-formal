@@ -78,7 +78,8 @@ def _script(job, design, harness, dependence):
 
 def _prove(job, design, harness):
     """Prove `harness` in <workdir>/<obligation>, which holds the SymbiYosys script,
-    `script.sby`, and what SymbiYosys writes, in `sby`."""
+    `script.sby`, the command that launches SymbiYosys, `command.sh`, and what SymbiYosys writes,
+    in `sby`."""
     root = job.workdir / harness.obligation
     # Results of an earlier run must not be read as those of this one.
     shutil.rmtree(str(root), ignore_errors=True)
@@ -93,8 +94,8 @@ def _prove(job, design, harness):
     # SymbiYosys takes the Yosys command from $YOSYS, which may hold an outer wrapper
     # (e.g. `oseda yosys`); let it use the Yosys next to itself instead.
     env = {k: v for k, v in os.environ.items() if k != 'YOSYS'}
-    rc, out = run_cmd(job.sby + ['-f', str(sby_path), '-d', str(wd)], job.workdir,
-                      job.timeout, env=env)
+    rc, out = run_cmd(job.sby + ['-f', sby_path.name, '-d', wd.name], root, job.timeout,
+                      env=env, record=root / 'command.sh')
     log = wd / 'logfile.txt'
     ev = str(log)
     if rc is None:

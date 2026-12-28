@@ -64,8 +64,8 @@ class Report:
         """Record the loaded scope or, if `scope` is None, the error that prevented
         loading it."""
         self.scope = scope
-        status, detail = (ERROR, error) if scope is None else (PROVEN, 'scope valid')
-        self.obligations.append({'id': 'scope', 'status': status, 'detail': detail})
+        if scope is None:
+            self.obligations.append({'id': 'scope', 'status': ERROR, 'detail': error})
 
     def add(self, obligations):
         self.obligations.extend(obligations)
@@ -80,7 +80,7 @@ class Report:
 
     @property
     def scope_ok(self):
-        return any(o['id'] == 'scope' and o['status'] == PROVEN for o in self.obligations)
+        return self.scope is not None
 
     @property
     def proven_configurations(self):
