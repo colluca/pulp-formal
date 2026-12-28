@@ -27,10 +27,10 @@ spec, so all of its assumptions are its domain. The properties of any other DUT 
 must conform on the whole domain of its spec. A role selects the properties inside an instance:
 those it states and those of the instances inside it; the instance '' is the whole top.
 
-Each signal of a top starts with a prefix for its role, so names cannot clash: `in_` for the
-inputs of the DUT, `out_` for its outputs, `dut_` and `spec_` for the outputs of the DUT and of
-an executable spec, and `a_` and `b_` for the outputs of two copies of the spec. The
-instances are `i_dut`, `i_spec`, and `i_a` and `i_b` for two copies of the spec.
+The signals of a top have the names of the ports they connect to, so that a counterexample is easy
+to read. Only where two instances have an output of the same name do these outputs start with a
+prefix: `dut_` and `spec_` for the DUT and an executable spec, `a_` and `b_` for two copies of the
+spec. The instances are `i_dut`, `i_spec`, and `i_a` and `i_b` for two copies of the spec.
 
 A spec may give an output `o` of the DUT a care mask, its output `o_care`: it says which
 bits of `o` are unmasked; without a mask, all of them are. Only the unmasked bits are checked,
@@ -89,8 +89,8 @@ class Harness:
     proven: str      # the theorem, if every assertion that remains is proven (or its cover met)
     failed: str      # what a refuted assertion shows
     cover: bool = False   # it proves the cover of the top, not the assertions that remain
-    independent: tuple = ()  # (instance, prefix): its assumptions read no signal of the top
-                             # that starts with prefix
+    independent: tuple = ()  # (instance, signals): its assumptions read none of these signals
+                             # of the top
     path: Path = None     # the file that holds its top module, once written
 
     @property
@@ -125,8 +125,7 @@ def clocking(job):
     if job.scope['fragment'] == 'combinational':
         return None
     reset = job.scope['reset']
-    return ('in_' + job.scope['clock'], 'in_' + reset['port'],
-            1 if reset['active'] == 'high' else 0)
+    return job.scope['clock'], reset['port'], 1 if reset['active'] == 'high' else 0
 
 
 # Ports ------------------------------------------------------------------------------------
@@ -183,8 +182,6 @@ class _Builder:
         # {name: (direction, declared type)}
         self.dut_ports, spec_ports = ({p.name: (p.direction, p.type) for p in d.ports}
                                       for d in (dut_decls, spec_decls))
-        # The outputs of the DUT, which the inputs of a predicate spec of the same name read.
-        self.dut_outputs = {n for n, (d, _) in self.dut_ports.items() if d == 'output'}
         self.spec_ins, self.spec_outs = split_ports(spec_ports, need_outputs=False)
         # {output of the DUT: its care mask}, for those that the spec has.
         self.cares = cares(self.dut_ports, spec_ports, self.kind)
@@ -231,20 +228,13 @@ class _Builder:
 
     # Checks of the spec, on its own ports ---------------------------------------------------
 
-    def _sig(self, port):
-        """The top-level signal of an input of the spec: `out_` for an input of a property
-        spec that reads an output of the DUT, `in_` for any other."""
-        if self.kind == 'predicate' and port in self.dut_outputs:
-            return 'out_' + port
-        return 'in_' + port
-
     def _spec_inputs(self):
-        return [(self._sig(n), t) for n, t in self._spec_typed(self.spec_ins)]
+        return self._spec_typed(self.spec_ins)
 
-    def _spec_copy(self, name, outputs):
+    def _spec_copy(self, name, outputs=''):
         """A copy of the spec on the shared inputs, with its outputs on `outputs` + name."""
         return _instance(self.spec, self.spec_params, name,
-                         [(n, self._sig(n)) for n, _ in self.spec_ins] +
+                         [(n, n) for n, _ in self.spec_ins] +
                          [(n, outputs + n) for n, _ in self.spec_outs])
 
     def _two_copies(self):
@@ -298,16 +288,17 @@ class _Builder:
         predicate spec must not read the outputs of the DUT, which would make them constrain
         the DUT instead of its inputs."""
         predicate = self.kind == 'predicate'
+        outputs = [n for n, (d, _) in self.dut_ports.items() if d == 'output']
         return self._harness(
             'domain', 'The spec on free inputs.', self._spec_inputs(),
-            _wires(self._spec_typed(self.spec_outs, 'a_')) + [
-                self._spec_copy('i_spec', 'a_'),
+            _wires(self._spec_typed(self.spec_outs)) + [
+                self._spec_copy('i_spec'),
                 "  always_comb pf_domain_not_empty: cover (1'b1);"],
             0, [Role('remove', 'assert', '')], {'i_spec': 'spec'},
             'some input satisfies the assumptions of the spec' +
             (', which depend on inputs of the DUT only' if predicate else ''),
             'no input satisfies the assumptions of the spec: its domain is empty',
-            cover=True, independent=('i_spec', 'out_') if predicate else ())
+            cover=True, independent=('i_spec', outputs) if predicate else ())
 
     def uniqueness(self):
         """A predicate spec allows at most one output for each input in the domain: its
@@ -323,12 +314,12 @@ class _Builder:
 
         def copy(name, p):
             return _instance(self.spec, self.spec_params, name,
-                             [(n, 'in_' + n) for n, _ in ins] + [(n, p + n) for n, _ in outs] +
+                             [(n, n) for n, _ in ins] + [(n, p + n) for n, _ in outs] +
                              [(c, p + c) for c in masks])
         mask_wires = [(c, w) for c, w in self.spec_outs if c in masks]
         return self._harness(
             'uniqueness', 'At most one output satisfies the spec for each input.',
-            self._dut_typed(ins, 'in_') +
+            self._dut_typed(ins) +
             [x for p in ('a_', 'b_') for x in self._dut_typed(outs, p)],
             _wires(self._dut_typed(mask_wires, 'a_')) +
             _wires(self._dut_typed(mask_wires, 'b_')) +
@@ -348,16 +339,18 @@ class _Builder:
         every cycle."""
         ins, outs = split_ports(self.dut_ports)
         predicate = self.kind == 'predicate'
-        # A predicate spec reads the outputs of the DUT, and its care masks are left open.
+        # A predicate spec reads the outputs of the DUT, and its care masks are left open. Only
+        # an executable spec has outputs of the same names.
+        prefix = '' if predicate else 'dut_'
         masks = [] if predicate else [
             (c, w) for c, w in self.spec_outs if c in self.cares.values()]
-        conns = [(n, 'in_' + n) for n, _ in ins]
-        body = _wires(self._dut_typed(outs, 'dut_')) + (
+        conns = [(n, n) for n, _ in ins]
+        body = _wires(self._dut_typed(outs, prefix)) + (
             [] if predicate else _wires(self._dut_typed(outs + masks, 'spec_'))) + [
             _instance(self.dut, self.dut_params, 'i_dut',
-                      conns + [(n, 'dut_' + n) for n, _ in outs]),
+                      conns + [(n, prefix + n) for n, _ in outs]),
             _instance(self.spec, self.spec_params, 'i_spec',
-                      conns + [(n, ('dut_' if predicate else 'spec_') + n) for n, _ in outs] +
+                      conns + [(n, ('' if predicate else 'spec_') + n) for n, _ in outs] +
                       [(c, 'spec_' + c) for c, _ in masks])]
         if not predicate:
             for n, _ in outs:
@@ -377,5 +370,5 @@ class _Builder:
                      (', on their unmasked bits' if self.cares else ''),
                      'counterexample found')
         return self._harness('conformance', 'The DUT and its spec.',
-                             self._dut_typed(ins, 'in_'), body, 0 if predicate else len(outs),
+                             self._dut_typed(ins), body, 0 if predicate else len(outs),
                              roles, {'i_dut': 'dut', 'i_spec': 'spec'}, *texts)

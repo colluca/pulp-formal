@@ -68,6 +68,21 @@ def test_a_configuration_changes_only_parameter_defaults(tmp_path, fixture, dut)
             re.findall(r'#\((.*?)\) i_', harness.top()))), name
 
 
+@pytest.mark.parametrize('kind,spec,prefixes', [
+    ('executable', 'fixture_lzc_spec', {'domain': set(), 'conformance': {'dut_', 'spec_'},
+                                        'determinism': {'a_', 'b_'}}),
+    ('predicate', 'fixture_lzc_predicate', {'domain': set(), 'conformance': set(),
+                                            'determinism': set(), 'uniqueness': {'a_', 'b_'}})])
+def test_only_outputs_that_two_instances_have_get_a_prefix(tmp_path, kind, spec, prefixes):
+    job = job_of(tmp_path, 'lzc', 'fixture_lzc')
+    job.scope.update(spec=spec, spec_kind=kind)
+    generated = harnesses_of(tmp_path, job)
+    for name, expected in prefixes.items():
+        top = generated[name].top()
+        assert set(re.findall(r'\.in_i\((\w*)in_i\)', top)) == {''}, name
+        assert set(re.findall(r'\.cnt_o\((\w*)cnt_o\)', top)) == (expected or {''}), name
+
+
 def test_concrete_tops_elaborate_with_the_values_of_the_configuration(tmp_path):
     """slang elaborates each top of cc_binary_to_gray with the instances at the configuration's
     values and the ports as wide as the DUT's, both the shared top, with the values given to
@@ -92,7 +107,7 @@ def test_concrete_tops_elaborate_with_the_values_of_the_configuration(tmp_path):
             comp.addSyntaxTree(tree)
             [top] = comp.getRoot().topInstances
             assert not [d for d in comp.getAllDiagnostics() if d.isError()], name
-            assert {p.name: p.type.bitWidth for p in top.body.portList} == {'in_a_i': width}
+            assert {p.name: p.type.bitWidth for p in top.body.portList} == {'a_i': width}
             for m in top.body:
                 if m.kind == ast.SymbolKind.Instance:
                     [w] = [p for p in m.body.parameters if p.name == 'Width']

@@ -138,8 +138,8 @@ It feeds the same input to the RTL and to the spec, and asserts that their outpu
 
 <!-- excerpt: build/dut/harnesses/conformance/top.sv -->
 ```systemverilog
-dut #(.Width(Width)) i_dut (.in_i(in_in_i), .cnt_o(dut_cnt_o), .empty_o(dut_empty_o));
-spec #(.Width(Width)) i_spec (.in_i(in_in_i), .cnt_o(spec_cnt_o), .empty_o(spec_empty_o), .cnt_o_care(spec_cnt_o_care));
+dut #(.Width(Width)) i_dut (.in_i(in_i), .cnt_o(dut_cnt_o), .empty_o(dut_empty_o));
+spec #(.Width(Width)) i_spec (.in_i(in_i), .cnt_o(spec_cnt_o), .empty_o(spec_empty_o), .cnt_o_care(spec_cnt_o_care));
 always_comb pf_equal_cnt_o: assert ((dut_cnt_o & spec_cnt_o_care) == (spec_cnt_o & spec_cnt_o_care));
 always_comb pf_equal_empty_o: assert (dut_empty_o == spec_empty_o);
 ```
@@ -219,27 +219,28 @@ dut: PARTIALLY_VERIFIED
   report: /work/examples/tzc/build/dut/report.json
 ```
 
+This tells us the `pf_equal_empty_o` assertion in the conformance harness failed.
 Our IP has a bug: `empty_o` is wrong for every width that is not a power of two.
 
 ### The counterexample
 
-For each failed assertion, SymbiYosys writes an input that violates it, as a testbench (`trace_tb.v`) and as a waveform (`trace.vcd`), which you can open with any waveform viewer.
-For a `Width` of 5, the input is:
+For each failed assertion, SymbiYosys writes an input that violates it, as a testbench (`trace_tb.v`) and as a waveform (`trace.vcd`).
 
+`grep` the harness input in the testbench:
 ```sh
-grep "PI_in_in_i =" build/dut/Width-5/conformance/sby/engine_0/trace_tb.v
+grep "PI_in_i =" build/dut/Width-5/conformance/sby/engine_0/trace_tb.v
 ```
 
+and you'll find that, for a `Width` of 5, the offending input is:
 ```
-    PI_in_in_i = 5'b00000;
+    PI_in_i = 5'b00000;
 ```
 
-There is no one in the input, but the RTL finds one.
-With 5 input bits the tree still has 8 leaves, and we forgot about the last three: nothing drives their `found`.
+There is no one (1) in the input, but the RTL finds one.
+With `Width=5` the tree still has 8 leaves, but we only have 5 input bits: nothing drives `found` for the last three leaves.
 In the proof, an undriven signal can have any value, so also 1.
 If `Width` is a power of two, every leaf has an input bit, which is why our first proof did not see the bug.
 
-These leaves should never find a one.
 Add the missing branch to `dut.sv`:
 
 <!-- patch: dut.sv -->
@@ -268,19 +269,17 @@ dut: VERIFIED_FOR_DECLARED_CONFIGURATIONS
 
 Now all widths up to 8 are proven.
 But what about 9, or 65?
-We could add them to the scope, and many more, but the list always ends somewhere, and our first scope shows what a list can miss.
-
+We can never be certain that the IP is fully verified unless we sweep all possible configurations.
 An engineer would not argue this way.
 They would look at the tree and reason that it is right for *any* width.
-In Part 2 we turn this reasoning into a proof.
+In Part 2 we formalize this reasoning and verify the IP for arbitrary parameter values in one shot.
 
 ## Part 2: sv2lean
 
-[Lean](https://lean-lang.org) is a programming language in which one can also state and prove theorems.
-A theorem can start with "for all widths", and Lean accepts its proof only if every step holds.
-[sv2lean](https://github.com/colluca/sv2lean/blob/main/docs/index.md) translates SystemVerilog to Lean without elaborating it, so the parameters remain variables.
+[Lean](https://lean-lang.org) is a popular programming language for stating theorems and verifying proofs.
+[sv2lean](https://github.com/colluca/sv2lean/blob/main/docs/index.md) translates SystemVerilog to Lean **before elaboration**, so the parameters remain symbolic.
+It does not come with a solver for automatically generating proofs: which is left to an engineer or to AI.
 
-No solver finds such a proof for us: a person writes it, or an AI agent.
 The `sv2lean` backend therefore works [in two phases](usage.md#single-phase-and-two-phase-backends): `prepare` generates the statements to prove, and `prove` checks their proofs.
 
 ### The statements
@@ -289,15 +288,35 @@ The `sv2lean` backend therefore works [in two phases](usage.md#single-phase-and-
 pulp-formal prepare dut --spec spec --scope scope.yaml --flist sources.f
 ```
 
-```
-dut: propositions prepared, see /work/examples/tzc/build/dut/prepare_report.json
+`prepare` generates the same harnesses as in Part 1, and then invokes sv2lean to translate them to Lean, together with their submodules.
+The proof-related outputs are now in `build/dut/free`: a single run covers all parameter values, which are left free, so the directory is called `free`, instead of e.g. `Width-4`.
+As in Part 1, the command is logged in `command.sh`:
+
+<!-- excerpt: build/dut/free/command.sh -->
+```sh
+sv2lean translate --flist sources.f
+  ...
+  --objectives objectives.json --out sv2lean
 ```
 
-This translates the RTL, the spec, and the harnesses from Part 1.
-The result is in `build/dut/free/lean/Gen/`, with a file for each module.
-In `dut.lean`, `Width` is a field of a structure, and can have any 32-bit value:
+This `sources.f` is also generated by pulp-formal, and it includes our own `sources.f`, plus the top module of every generated harness:
 
-<!-- excerpt: build/dut/free/lean/Gen/dut.lean -->
+<!-- excerpt: build/dut/free/sources.f -->
+```
+-F ../../../sources.f
+...
+../harnesses/spec.domain_determinism/top.sv
+../harnesses/spec.determinism/top.sv
+../harnesses/spec.domain/top.sv
+../harnesses/conformance/top.sv
+```
+
+`objectives.json` lists the harnesses, with the roles from `roles.json`, so that sv2lean knows which assumptions and assertions to use in each statement.
+
+sv2lean generates a Lean file per RTL module, in `build/dut/free/sv2lean/Gen/`.
+If you take a look at `dut.lean`, for example, you will see that `Width` remains symbolic, and can have any 32-bit value:
+
+<!-- excerpt: build/dut/free/sv2lean/Gen/dut.lean -->
 ```lean
 structure Params where
   Width : BitVec 32
@@ -306,19 +325,19 @@ structure Params where
 The module itself is a function, `run`, from the parameters and the inputs to the outputs.
 You can recognize the RTL in it, e.g. the assignment of `found[n]`:
 
-<!-- excerpt: build/dut/free/lean/Gen/dut.lean -->
+<!-- excerpt: build/dut/free/sv2lean/Gen/dut.lean -->
 ```lean
 let found_5 := Op.bitWrite true s_2 n
   (Op.or (Op.bitRead true found_1 (Op.add (Op.mul (Op.const 32 2) n) (Op.const 32 1)))
     (Op.bitRead true found_1 (Op.add (Op.mul (Op.const 32 2) n) (Op.const 32 2))))
 ```
 
-The [documentation of sv2lean](https://github.com/colluca/sv2lean/blob/main/docs/translation.md) explains how the translation works.
+The documentation of sv2lean explains how the [translation](https://github.com/colluca/sv2lean/blob/main/docs/translation.md) works.
 
 Each harness becomes a statement to prove.
-That of `conformance` is at the end of `pf_conformance.lean`:
+For `conformance`, this can be found in `pf_conformance.lean`:
 
-<!-- excerpt: build/dut/free/lean/Gen/pf_conformance.lean -->
+<!-- excerpt: build/dut/free/sv2lean/Gen/pf_conformance.lean -->
 ```lean
 def prove_objective : Prop :=
   ∀ p : Params,
@@ -332,23 +351,31 @@ def prove_objective : Prop :=
 It reads: for all parameters `p` that satisfy the assumption `legal_width` of the spec, and for all inputs `i`, both assertions of the harness hold.
 The first `∀` is what we could not have in Part 1.
 
-Two details complete the statement:
+The sv2lean documentation explains the other two elements of the statement, the [choices](https://github.com/colluca/sv2lean/blob/main/docs/translation.md#procedural-code-and-choices) `c` and the [well-formedness](https://github.com/colluca/sv2lean/blob/main/docs/translation.md#well-formedness) condition `wf p`.
 
-- `c` holds a value for everything that SystemVerilog leaves undefined, such as the undriven signals from Part 1. The assertions must hold whatever these values are.
-- `wf p` says that the design is well formed, which elaboration would check for a given width: every index is in range, no signal has two drivers, and there is no combinational loop.
+Finally, `prepare` generates a scaffold for the proofs, `build/dut/free/Proofs.scaffold.lean`.
+It has a theorem for each statement, with `sorry`, Lean's placeholder for a missing proof, where the proof should go:
+
+<!-- excerpt: build/dut/free/Proofs.scaffold.lean -->
+```lean
+theorem conformance : Propositions.conformance := by
+  sorry
+```
 
 ### The idea of the proof
 
-The proof is already written, in [`lean_proofs/Proofs.lean`](../examples/tzc/lean_proofs/Proofs.lean).
-Let's open it and see how it works.
+For this tutorial we already have a proof, in [`lean_proofs/Proofs.lean`](../examples/tzc/lean_proofs/Proofs.lean).
+In general, you could have an AI agent generate the proof from the scaffold.
+
+Let's open the proof and see how it works.
 It follows the reasoning of the engineer:
 
-> Every node finds the first one of the leaves below it.
+> Every node finds the first one (1) of the leaves below it.
 > This is true for a leaf.
 > And if it is true for the two children of a node, it is true for the node.
 > So it is true for the root, however many levels the tree has.
 
-First, we define what it means to find the first one.
+First, we define what it means to find the first one (1).
 `t` stands for the bits, and we look at those from position `lo` up to, but not including, `hi`:
 
 <!-- excerpt: lean_proofs/Proofs.lean -->
@@ -482,42 +509,16 @@ What remains is `wf`, and the statements for the other obligations, which are sh
 pulp-formal prove dut --spec spec --backend sv2lean --scope scope.yaml --flist sources.f
 ```
 
-```
-dut: VERIFIED
-  obligations:   6 PROVEN
-  spec: spec (executable)
-  parameters: free, of their declared types: Width int unsigned
-  legal values: legal_width: (Width >= 2) && (Width <= (2 ** 30))
-  scope grid: not used
-  report: /work/examples/tzc/build/dut/report.json
-```
+The output of the command shows that the claim is now `VERIFIED`, without a list of configurations.
+It holds for **all** parameter values that the spec declares legal, i.e., for every width from 2 to 2<sup>30</sup>.
 
-The claim is now `VERIFIED`, without a list of configurations.
-It holds for all values that the spec declares legal, i.e., for every width from 2 to 2<sup>30</sup>.
+However complex the proof may be, we do not have to trust it or review it, because the Lean kernel verifies it.
+We only have to trust:
 
-You do not have to trust the proof file.
-pulp-formal translates the current RTL and spec again, and has Lean check the proofs against the result.
-If you change the RTL, the proof may no longer fit, and needs an update even if the change is correct.
+- the spec;
+- pulp-formal, which generates the harnesses;
+- the sv2lean translation;
+- the Lean kernel.
 
-To prove an IP of your own, start from `build/dut/free/Proofs.scaffold.lean`, which `prepare` generates with a gap for each proof.
-
-## Which one to use
-
-| | SymbiYosys | sv2lean |
-|---|---|---|
-| Parameter values proven | Those that the scope lists | All that the spec declares legal |
-| Who finds the proof | The solver | A person or an AI agent; Lean checks it |
-| If the RTL is wrong | A counterexample | The proof does not fit |
-| After a change of the RTL | Run it again | The proof may need an update |
-| What it can read | All that Yosys can read, if it is combinational | The [subset](https://github.com/colluca/sv2lean/blob/main/docs/subset.md) that sv2lean supports, if it is combinational |
-
-The two complement each other.
-SymbiYosys is the place to start: it needs only a spec and a scope, and its counterexamples are what you want while an IP or its spec still changes.
-sv2lean is worth the effort for an IP that is stable, and used with parameters that nobody can foresee.
-
-## Next steps
-
-- [Specifications](specs.md) and [Obligations and report](obligations.md) describe what else a spec can say, and what exactly pulp-formal proves.
-- [`cc_binary_to_gray`](../tests/fixtures/cc_binary_to_gray), an IP that pulp-formal is tested on, has a shorter proof for all its parameter values, and is a good one to read next.
-- [`cc_lzc`](https://github.com/pulp-platform/common_cells/blob/master/src/cc_lzc.sv) in common_cells is a tree like ours, which can also count from the other end.
-- [Translation](https://github.com/colluca/sv2lean/blob/main/docs/translation.md) and [Verification](https://github.com/colluca/sv2lean/blob/main/docs/verification.md), in the documentation of sv2lean, show how the Lean programs follow from the SystemVerilog, and the statements from a harness.
+The tools are the same for every IP, so the effort of reviewing and testing them is shared.
+For a new IP, only its spec has to be reviewed or trusted.

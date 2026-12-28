@@ -162,8 +162,9 @@ class Report:
         path.write_text(json.dumps(self.to_dict(), indent=2) + '\n')
 
     def print_preparation(self, path):
-        state = 'prepared' if self.prepared else 'not prepared'
-        print('{}: propositions {}, see {}'.format(self.ip, state, path))
+        """Point to the report if `prepare` failed; print nothing if it succeeded."""
+        if not self.prepared:
+            print('{}: propositions not prepared, see {}'.format(self.ip, path))
 
     def print_summary(self, path):
         counts = {}

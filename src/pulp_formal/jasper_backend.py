@@ -82,11 +82,13 @@ def _tcl(job, harness):
     lines = ['elaborate -disable_auto_bbox -top pf_' + harness.name,
              "pf_sequential {} {} 1'b{}".format(*clocks) if clocks else 'pf_combinational']
     if harness.independent:
-        inst, prefix = harness.independent
+        inst, signals = harness.independent
+        # A signal may be given with a bit or a range of bits.
+        read = r'^({})(\[|$)'.format('|'.join(signals))
         lines += ['foreach a [pf_props assume {}] {{'.format(inst),
                   '  foreach s [get_fanin $a -transitive] {',
-                  '    if {{[string match {}* $s]}} {{ pf_emit dependence {} $a $s }}'.format(
-                      prefix, harness.name),
+                  '    if {{[regexp {{{}}} $s]}} {{ pf_emit dependence {} $a $s }}'.format(
+                      read, harness.name),
                   '  }',
                   '}']
     for r in harness.roles:

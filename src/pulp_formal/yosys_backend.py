@@ -71,8 +71,8 @@ def _script(job, design, harness, dependence):
     lines += ['flatten', 'setundef -undriven -anyseq'] + LOWER_PROPERTIES
     if harness.independent:
         # The assumptions in the forward cone of the signals they must not read.
-        lines.append('tee -q -o {} select -list w:{}* %co* t:$assume %i a:pf_independent %i'
-                     .format(dependence, harness.independent[1]))
+        lines.append('tee -q -o {} select -list {} %% %co* t:$assume %i a:pf_independent %i'
+                     .format(dependence, ' '.join('w:' + s for s in harness.independent[1])))
     return lines
 
 

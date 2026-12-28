@@ -8,6 +8,7 @@ checked-in proofs. They are `sv2lean_only`: they need sv2lean (on the path, or i
 pulp-formal), Lake and sv2lean's built Lean package."""
 
 import shutil
+import subprocess
 
 import pytest
 
@@ -41,7 +42,7 @@ def statuses(report):
 def test_prepare_writes_propositions_and_a_scaffold(tmp_path):
     run = Run(tmp_path)
     rc, out = run.lean('prepare')
-    assert rc == 0, out
+    assert (rc, out) == (0, '')
     free = run.builddir / 'cc_binary_to_gray' / 'free'
     propositions = (free / 'lean' / 'Propositions.lean').read_text()
     scaffold = (free / 'Proofs.scaffold.lean').read_text()
@@ -55,6 +56,37 @@ def test_prepare_writes_propositions_and_a_scaffold(tmp_path):
     # prepare proves nothing: its report does not replace that of prove.
     assert (run.builddir / 'cc_binary_to_gray' / 'prepare_report.json').is_file()
     assert not (run.builddir / 'cc_binary_to_gray' / 'report.json').exists()
+
+
+@pytest.mark.sv2lean_only
+def test_a_failed_prepare_points_to_its_report(tmp_path):
+    run = Run(tmp_path)
+    run.mutate('rtl/cc_binary_to_gray.sv', 'output logic [Width-1:0] z_o',
+               'output logic [Width:0] z_o')
+    rc, out = run.lean('prepare')
+    assert rc == 1
+    report = run.builddir / 'cc_binary_to_gray' / 'prepare_report.json'
+    assert 'propositions not prepared, see {}'.format(report) in out and report.is_file()
+
+
+@pytest.mark.sv2lean_only
+def test_the_recorded_command_repeats_the_translation(tmp_path):
+    run = Run(tmp_path)
+    rc, out = run.lean('prepare')
+    assert rc == 0, out
+    free = run.builddir / 'cc_binary_to_gray' / 'free'
+
+    def files():
+        return {str(p.relative_to(free)): p.read_text()
+                for p in (free / 'sv2lean').rglob('*') if p.is_file()}
+
+    # The file list has only relative paths: it is the same wherever the repository is.
+    assert (free / 'sources.f').read_text().splitlines()[-1] == '../harnesses/conformance/top.sv'
+    translated = files()
+    assert 'sv2lean/Gen/pf_conformance.lean' in translated
+    shutil.rmtree(str(free / 'sv2lean'))
+    subprocess.run(['sh', 'command.sh'], cwd=str(free), check=True)
+    assert files() == translated
 
 
 @pytest.mark.sv2lean_only

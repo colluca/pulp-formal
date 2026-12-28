@@ -22,7 +22,8 @@ output of the commands before it. Any other block is an error, so that none goes
 
 In an output or an excerpt, a line `...` stands for anything, also for nothing. Excerpts are
 compared without comments, line breaks and indentation, so the tutorial can leave out the former
-and choose the latter.
+and choose the latter. Those of shell scripts (`.sh`) keep all but the line breaks and indentation,
+as `--` starts an option there.
 
 It needs only Python, and the tools that the tutorial runs.
 """
@@ -72,15 +73,19 @@ def check_output(block, output):
         raise Mismatch('the output ends with more than the tutorial shows:\n' + lines)
 
 
-def normalize(code):
-    """Code without comments (of SystemVerilog and Lean), line breaks and indentation."""
-    code = re.sub(r'/-.*?-/', ' ', code, flags=re.S)
-    code = re.sub(r'(//|--).*', ' ', code)
+def normalize(code, comments=True):
+    """Code without line breaks and indentation and, with `comments`, without the comments of
+    SystemVerilog and Lean."""
+    if comments:
+        code = re.sub(r'/-.*?-/', ' ', code, flags=re.S)
+        code = re.sub(r'(//|--).*', ' ', code)
     return ' '.join(code.split())
 
 
 def check_excerpt(block, path):
-    check_order([normalize(c) for c in chunks(block)], normalize(path.read_text()), str(path))
+    comments = path.suffix != '.sh'
+    check_order([normalize(c, comments) for c in chunks(block)],
+                normalize(path.read_text(), comments), str(path))
 
 
 def patch(block, path):

@@ -161,11 +161,11 @@ the parameters either way:
 module pf_conformance #(
   parameter int unsigned Width = 1      // the DUT's declaration (type and default)
 ) (
-  input logic [Width-1:0] in_a_i        // the DUT's declared port type
+  input logic [Width-1:0] a_i        // the DUT's declared port type
 );
   logic [Width-1:0] dut_z_o, spec_z_o;
-  cc_binary_to_gray      #(.Width(Width)) i_dut  (.a_i(in_a_i), .z_o(dut_z_o));
-  cc_binary_to_gray_spec #(.Width(Width)) i_spec (.a_i(in_a_i), .z_o(spec_z_o));
+  cc_binary_to_gray      #(.Width(Width)) i_dut  (.a_i(a_i), .z_o(dut_z_o));
+  cc_binary_to_gray_spec #(.Width(Width)) i_spec (.a_i(a_i), .z_o(spec_z_o));
   always_comb pf_equal_z_o: assert (dut_z_o == spec_z_o);
 endmodule
 ```
@@ -331,12 +331,12 @@ instantiated, and the property statements. `frontend.elaborate` adds them to the
 module pf_conformance #(
   parameter int unsigned Width = 1      // concrete binding: the configuration's value
 ) (
-  input logic [Width-1:0] in_a_i
+  input logic [Width-1:0] a_i
 );
   logic [Width-1:0] dut_z_o;
   logic [Width-1:0] spec_z_o;
-  cc_binary_to_gray #(.Width(Width)) i_dut (.a_i(in_a_i), .z_o(dut_z_o));
-  cc_binary_to_gray_spec #(.Width(Width)) i_spec (.a_i(in_a_i), .z_o(spec_z_o));
+  cc_binary_to_gray #(.Width(Width)) i_dut (.a_i(a_i), .z_o(dut_z_o));
+  cc_binary_to_gray_spec #(.Width(Width)) i_spec (.a_i(a_i), .z_o(spec_z_o));
   always_comb pf_equal_z_o: assert (dut_z_o == spec_z_o);
 endmodule
 ```

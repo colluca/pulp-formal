@@ -15,7 +15,8 @@ expected theorem names, builds them in a fresh workspace and admits the proofs o
 proof module (`proof_admission.py`). Nothing here, or in sv2lean, writes or chooses a proof.
 
     prepare: translate, build the propositions, write a scaffold and instructions; nothing is
-             proven.
+             proven. The command that translates the harnesses is written to `command.sh`, and
+             the file list it reads, the sources of the scope and the harnesses, to `sources.f`.
     prove:   the same from scratch, then admit `<scope dir>/lean_proofs/Proofs.lean`.
 
 The harness `domain` has two propositions: `domain`, its cover objective, for every legal parameter
@@ -63,10 +64,10 @@ def _lake(cmd):
     return cmd
 
 
-def _run(cmd, cwd, timeout, env=None):
+def _run(cmd, cwd, timeout, env=None, record=None):
     """`run_cmd`, with a missing tool as exit code 127."""
     try:
-        return run_cmd(cmd, cwd, timeout, env)
+        return run_cmd(cmd, cwd, timeout, env, record)
     except FileNotFoundError as e:
         return 127, str(e)
 
@@ -83,6 +84,14 @@ def _base(job):
     except Exception:  # the base only shortens locations
         pass
     return str(flist.parent)
+
+
+def _flist(job, files):
+    """The text of a slang command file in the working directory of the job, with the sources of
+    the scope and `files`. Its paths are relative: sv2lean records its hash, which then does not
+    depend on where the repository is."""
+    paths = [os.path.relpath(str(f), str(job.workdir)) for f in [job.scope['flist']] + files]
+    return '-F ' + ''.join(p + '\n' for p in paths)
 
 
 def proof_dir(job):
@@ -119,8 +128,8 @@ class LeanBackend(Backend):
         """sv2lean translates the DUT and the spec within its supported subset, which is
         stateless for a combinational scope."""
         out = job.workdir / 'fragment'
-        rc, text = self._translate(job, out, ['--top', job.scope['dut'],
-                                              '--top', job.scope['spec']])
+        rc, text = self._translate(job, job.scope['flist'], out,
+                                   ['--top', job.scope['dut'], '--top', job.scope['spec']])
         if rc is None:
             return {'status': TIMEOUT, 'evidence': None, 'detail': 'sv2lean timed out'}
         diag = _diagnostics(out)
@@ -147,11 +156,11 @@ class LeanBackend(Backend):
                           'free; immediate assertions and assumptions only'.format(
                               [m['name'] for m in man['modules']])}
 
-    def _translate(self, job, out, args):
-        cmd = job.sv2lean + ['translate', '--flist', str(job.scope['flist']), '--base',
-                             _base(job), '--out', str(out)] + \
-            ['-D' + d for d in DEFINES] + args
-        return _run(cmd, job.workdir, job.timeout)
+    def _translate(self, job, flist, out, args, record=None):
+        """Run sv2lean in the working directory of the job, which also holds `out`."""
+        cmd = job.sv2lean + ['translate', '--flist', str(flist), '--base', _base(job)] + \
+            ['-D' + d for d in DEFINES] + args + ['--out', out.name]
+        return _run(cmd, job.workdir, job.timeout, record=record)
 
     # The harnesses -----------------------------------------------------------------------------
 
@@ -170,9 +179,8 @@ class LeanBackend(Backend):
         if not todo:
             return res, None
         wd = job.workdir
-        files, specs = [], []
+        specs = []
         for m in todo:
-            files += ['--file', str(m.path)]
             roles = [{'action': r.action, 'flavor': r.flavor, 'instance': r.instance}
                      for r in m.roles]
             specs.append({'top': 'pf_' + m.name, 'kind': _kind(m), 'roles': roles})
@@ -180,9 +188,11 @@ class LeanBackend(Backend):
                 specs.append({'top': 'pf_' + m.name, 'kind': 'witness', 'roles': roles})
         objectives = wd / 'objectives.json'
         objectives.write_text(json.dumps(specs, indent=1) + '\n')
+        flist = wd / 'sources.f'
+        flist.write_text(_flist(job, [design.binds] + [m.path for m in todo]))
         out = wd / 'sv2lean'
-        rc, text = self._translate(job, out, ['--file', design.binds] + files +
-                                   ['--objectives', str(objectives)])
+        rc, text = self._translate(job, flist.name, out, ['--objectives', objectives.name],
+                                   record=wd / 'command.sh')
         if rc != 0:
             diag = _diagnostics(out)
             status = UNSUPPORTED if diag and diag[0]['kind'] != 'input' else ERROR

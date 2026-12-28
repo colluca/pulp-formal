@@ -554,17 +554,17 @@ theorem conformance : Propositions.conformance := by
   have z := sizes ((legal_iff _).mp hl)
   refine ⟨⟨rtl_wf (p := ⟨p.Width⟩) z, spec_wf (q := ⟨p.Width⟩) z⟩, fun i c => ?_⟩
   -- Both are the first one of the same input, so they are equal, if there is a one.
-  have rtl := rtl_correct (p := ⟨p.Width⟩) z (Op.resize _ i.in_in_i)
+  have rtl := rtl_correct (p := ⟨p.Width⟩) z (Op.resize _ i.in_i)
     ⟨c.i_dut__found, c.i_dut__index⟩
-  have spec := spec_correct (q := ⟨p.Width⟩) z (Op.resize _ i.in_in_i)
-  have input : (Op.resize (Gen.dut.W_in_i ⟨p.Width⟩) i.in_in_i).getLsbD =
-      (Op.resize (Gen.spec.W_in_i ⟨p.Width⟩) i.in_in_i).getLsbD := by
+  have spec := spec_correct (q := ⟨p.Width⟩) z (Op.resize _ i.in_i)
+  have input : (Op.resize (Gen.dut.W_in_i ⟨p.Width⟩) i.in_i).getLsbD =
+      (Op.resize (Gen.spec.W_in_i ⟨p.Width⟩) i.in_i).getLsbD := by
     rw [in_width (p := ⟨p.Width⟩) z, (spec_widths (q := ⟨p.Width⟩) z).1]
   rw [input] at rtl
   obtain ⟨he, hx⟩ := rtl.unique spec
   constructor
   · refine (ofBool_beq_eq_one _ _).mpr ?_
-    rcases bv1_cases (Gen.spec.run ⟨p.Width⟩ ⟨Op.resize _ i.in_in_i⟩ ⟨⟩).out.empty_o with h | h
+    rcases bv1_cases (Gen.spec.run ⟨p.Width⟩ ⟨Op.resize _ i.in_i⟩ ⟨⟩).out.empty_o with h | h
     · have hx := hx (by rw [he, h]; rfl)
       refine congrArg (Op.and · _) (BitVec.eq_of_toNat_eq ?_)
       simp only [Op.resize, BitVec.toNat_setWidth]
