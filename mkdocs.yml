@@ -6,7 +6,7 @@
 # generated from its docstrings.
 #
 #   pip install -e '.[docs]'
-#   mkdocs build --strict        # or: make -C formal pulp_formal_docs
+#   mkdocs build --strict        # or: make pulp_formal_docs
 
 site_name: pulp-formal
 site_description: Fail-closed formal verification runner and acceptance gate for PULP IPs

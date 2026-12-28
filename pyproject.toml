@@ -31,8 +31,8 @@ dev = ["pulp-formal[docs,plot,test]"]
 [project.scripts]
 pulp-formal = "pulp_formal.cli:main"
 
-# The version comes from git tags `vX.Y.Z` in pulp-formal's own repository. Outside such a
-# repository (e.g. while it lives inside common_cells) the fallback version is used.
+# The version comes from git tags `vX.Y.Z`. Outside a git repository (e.g. in the Docker image)
+# the fallback version is used.
 [tool.setuptools_scm]
 fallback_version = "0.0.0"
 

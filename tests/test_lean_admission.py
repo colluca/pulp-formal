@@ -5,12 +5,13 @@
 
 Each test writes a proof module against a small module of propositions, in a Lake workspace
 like the one the `sv2lean` backend writes, and checks the verdict of `proof_admission.admit`.
-Those that build it are `sv2lean_only`: they need Lake and sv2lean's built Lean package (for
-ASIClib's audit)."""
+Those that build it are `sv2lean_only`: they need sv2lean (on the path, or installed next
+to pulp-formal), Lake and sv2lean's built Lean package (for ASIClib's audit)."""
 
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,11 +19,16 @@ import pytest
 from pulp_formal import proof_admission
 from pulp_formal.proof_admission import ERROR, MISSING, PROVEN
 
-LEAN_DIR = Path(__file__).resolve().parents[2] / 'sv2lean' / 'lean'
+SV2LEAN = shutil.which('sv2lean') or str(Path(sys.executable).parent / 'sv2lean')
 
 
 def lake():
     return shutil.which('lake') or str(Path.home() / '.elan' / 'bin' / 'lake')
+
+
+def lean_dir():
+    """The directory of sv2lean's Lean package."""
+    return Path(subprocess.check_output([SV2LEAN, 'lean-path'], universal_newlines=True).strip())
 
 
 PROPOSITIONS = '''namespace Propositions
@@ -50,12 +56,13 @@ def env():
 def workspace(tmp_path):
     ws = tmp_path / 'lean'
     ws.mkdir()
-    shutil.copy(str(LEAN_DIR / 'lean-toolchain'), str(ws / 'lean-toolchain'))
+    lean = lean_dir()
+    shutil.copy(str(lean / 'lean-toolchain'), str(ws / 'lean-toolchain'))
     (ws / 'lakefile.toml').write_text('\n'.join([
         'name = "admission_test"', 'defaultTargets = ["Propositions"]',
-        '[[require]]', 'name = "sv2lean"', 'path = "{}"'.format(LEAN_DIR),
+        '[[require]]', 'name = "sv2lean"', 'path = "{}"'.format(lean),
         '[[require]]', 'name = "asiclib"',
-        'path = "{}"'.format(LEAN_DIR / '.lake' / 'packages' / 'asiclib'),
+        'path = "{}"'.format(lean / '.lake' / 'packages' / 'asiclib'),
         '[[lean_lib]]', 'name = "Propositions"', '[[lean_lib]]', 'name = "Proofs"', '']))
     (ws / 'Propositions.lean').write_text(PROPOSITIONS)
     p = subprocess.run([lake(), 'build', 'Propositions'], cwd=str(ws), env=env(),

@@ -1,12 +1,14 @@
 # Tests
 
 ```sh
-(cd formal/pulp-formal && pytest [--backend jasper|sv2lean])
-make -C formal pulp_formal_test [BACKEND=jasper|sv2lean]   # or, with the tools of the Makefile
+make pulp_formal_test [BACKEND=jasper|sv2lean]   # installs pulp-formal first
+pytest [--backend jasper|sv2lean]                # or, in an environment with pulp-formal
 ```
 
 Tests of one backend are marked `yosys_only`, `jasper_only` or `sv2lean_only`, and are skipped with the others.
-The fixture IPs have no Lean proofs, so with `--backend sv2lean` the tests on them are skipped, and the Lean tests run on `cc_binary_to_gray` and its checked-in proofs; they need sv2lean on the path, Lake and sv2lean's built Lean package (`make -C formal pulp_formal_test BACKEND=sv2lean` provides all three).
+Most fixture IPs have no Lean proofs, so with `--backend sv2lean` the tests on them are skipped.
+The Lean tests run on `cc_binary_to_gray`, and check the proofs of the [tutorial](tutorial.md)'s example IP too.
+They need Lake, and [sv2lean](usage.md#backends) with its Lean package built: it must be on the path, or given to `make` as `SV2LEAN=<sv2lean>/.venv/bin/sv2lean`.
 
 The tests use their own fixture IPs, in [`tests/fixtures/`](../tests/fixtures).
 They check that the runner proves correct designs, and rejects:

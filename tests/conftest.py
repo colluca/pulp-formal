@@ -7,8 +7,9 @@ The tests run pulp-formal on the fixture IPs in fixtures/, with the backend of `
 (default: $PULP_FORMAL_BACKEND, or yosys) and the commands pulp-formal takes by default:
 $YOSYS and $SBY, or yosys and sby, and $JASPER, or jg. fixtures/lzc has a single IP;
 fixtures/pick has an IP and another one that instantiates it, for composite specs; fixtures/counter
-has a sequential IP, which only the Jasper backend supports. The fixtures have no Lean proofs,
-so with `--backend sv2lean` the tests that run pulp-formal on them are skipped.
+has a sequential IP, which only the Jasper backend supports. These have no Lean proofs, so with
+`--backend sv2lean` the tests that run pulp-formal on them are skipped. fixtures/cc_binary_to_gray
+has Lean proofs, for the tests of the sv2lean backend.
 
 Tests marked `yosys_only` check the Yosys backend itself, and are skipped with any other;
 tests marked `jasper_only` and `sv2lean_only` likewise.
@@ -60,11 +61,13 @@ def backend(request):
 
 class FixtureRun:
     """Runs pulp-formal on a copy of the fixture `name` in a temporary directory, with
-    `dut` as the DUT by default, with the backend `backend`."""
+    `dut` as the DUT by default, with the backend `backend`. `parent` is the directory of the
+    fixture."""
 
-    def __init__(self, tmp_path, name='lzc', dut='fixture_lzc', backend='yosys'):
+    def __init__(self, tmp_path, name='lzc', dut='fixture_lzc', backend='yosys', parent=FIXTURES):
         self.root = tmp_path / 'ip'
-        shutil.copytree(str(FIXTURES / name), str(self.root))
+        shutil.copytree(str(parent / name), str(self.root),
+                        ignore=shutil.ignore_patterns('build'))
         self.scope = self.root / 'scope.yaml'
         self.flist = self.root / 'sources.f'
         self.builddir = tmp_path / 'build'

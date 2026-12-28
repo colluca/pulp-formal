@@ -21,27 +21,19 @@ from pulp_formal.backends import FREE
 from pulp_formal.report import FAILED, PROVEN, UNSUPPORTED
 from pulp_formal.scope import configurations, load_scope
 
-REPO = Path(__file__).resolve().parents[3]
+GRAY = 'cc_binary_to_gray'
 
-# (fixture directory or None for the repository, DUT); the repository's IP is read from a
-# command file written by the test.
+# (fixture directory, DUT)
 CASES = [('lzc', 'fixture_lzc'), ('counter', 'fixture_counter'), ('fifo', 'fixture_fifo'),
-         (None, 'cc_binary_to_gray')]
+         (GRAY, GRAY)]
 
 
 def job_of(tmp_path, fixture, dut):
     """The free job of `dut`."""
-    if fixture is None:
-        flist = tmp_path / 'sources.f'
-        spec_dir = REPO / 'formal' / 'specs' / 'cc_binary_to_gray'
-        flist.write_text('{}\n{}\n'.format(REPO / 'src' / 'cc_binary_to_gray.sv',
-                                         spec_dir / 'cc_binary_to_gray_spec.sv'))
-        scope = load_scope(spec_dir / 'scope.yaml', flist, dut)
-    else:
-        root = tmp_path / 'ip'
-        if not root.exists():
-            shutil.copytree(str(FIXTURES / fixture), str(root))
-        scope = load_scope(root / 'scope.yaml', root / 'sources.f', dut)
+    root = tmp_path / 'ip'
+    if not root.exists():
+        shutil.copytree(str(FIXTURES / fixture), str(root))
+    scope = load_scope(root / 'scope.yaml', root / 'sources.f', dut)
     return gate.Job(scope, {}, tmp_path / FREE, ['yosys'], ['sby'], 60, binding=FREE)
 
 
@@ -82,7 +74,7 @@ def test_concrete_tops_elaborate_with_the_values_of_the_configuration(tmp_path):
     slang, and the top with the values as defaults."""
     pyslang = pytest.importorskip('pyslang')
     from pyslang import ast, syntax
-    generated = harnesses_of(tmp_path, job_of(tmp_path, None, 'cc_binary_to_gray'))
+    generated = harnesses_of(tmp_path, job_of(tmp_path, GRAY, GRAY))
     for width in (1, 7, 64):
         tops = [(name, top, overrides) for name, harness in generated.items()
                 for top, overrides in ((harness.top(), ['Width={}'.format(width)]),
@@ -94,9 +86,8 @@ def test_concrete_tops_elaborate_with_the_values_of_the_configuration(tmp_path):
             top_name = 'pf_' + name
             opts.topModules = {top_name}
             comp = ast.Compilation(pyslang.Bag([opts]))
-            sources = [(REPO / 'src' / 'cc_binary_to_gray.sv').read_text(),
-                       (REPO / 'formal' / 'specs' / 'cc_binary_to_gray' /
-                        'cc_binary_to_gray_spec.sv').read_text(), source]
+            sources = [(FIXTURES / GRAY / f).read_text() for f in (
+                'rtl/cc_binary_to_gray.sv', 'spec/cc_binary_to_gray_spec.sv')] + [source]
             tree = syntax.SyntaxTree.fromText('\n'.join(sources))
             comp.addSyntaxTree(tree)
             [top] = comp.getRoot().topInstances
@@ -109,7 +100,7 @@ def test_concrete_tops_elaborate_with_the_values_of_the_configuration(tmp_path):
 
 
 def test_free_interface_of_cc_binary_to_gray_is_proven(tmp_path):
-    job = job_of(tmp_path, None, 'cc_binary_to_gray')
+    job = job_of(tmp_path, GRAY, GRAY)
     design = declare(job)
     res = frontend.free_interface(design, 'executable')
     assert res['status'] == PROVEN, res

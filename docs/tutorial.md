@@ -1,7 +1,8 @@
 # Tutorial
 
 In this tutorial we demonstrate how to formally verify an IP with pulp-formal.
-We use the leading-zero counter [`cc_lzc`](../../../src/cc_lzc.sv) from the [common_cells](https://github.com/pulp-platform/common_cells) library as a running example.
+We use the leading-zero counter `cc_lzc` from the [common_cells](https://github.com/pulp-platform/common_cells) library as a running example.
+Its RTL, spec and proofs are in [`examples/cc_lzc`](../examples/cc_lzc), which is set up like the repository of an IP.
 
 The tutorial is divided into two parts:
 
@@ -13,28 +14,27 @@ Along the way, we look at the IP, at its spec, and at everything that pulp-forma
 ## Setup
 
 Everything runs in pulp-formal's [Docker image](usage.md#backends).
-Clone common_cells, build the image, and open a shell in it:
+Clone pulp-formal, build the image, and open a shell in it:
 
 ```sh
-git clone https://github.com/pulp-platform/common_cells.git
-cd common_cells
-docker build -t pulp-formal --build-context sv2lean=formal/sv2lean formal/pulp-formal
+git clone https://github.com/colluca/pulp-formal.git
+cd pulp-formal
+docker build -t pulp-formal .
 docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" pulp-formal
 ```
 
 The base image is large, so the first build takes a while.
-`--build-context` takes sv2lean from this checkout, so that it matches the proofs that we check in Part 2.
 
 The container sees the repository under `/work`, so you can keep editing files on your machine, with your own editor.
-Run all following commands in the shell of the container, from the `formal` directory:
+Run all following commands in the shell of the container, from the directory of the example:
 
 ```sh
-cd formal
+cd examples/cc_lzc
 make build/formal.flist
 mkdir -p build/tutorial
 ```
 
-The second command has [Bender](https://github.com/pulp-platform/bender) fetch the dependencies of common_cells and list all its source files, including the specs, in `build/formal.flist`.
+The second command has [Bender](https://github.com/pulp-platform/bender) list the source files of the IP, including the spec, in `build/formal.flist`.
 The list holds absolute paths, so one that you generated outside the container does not work inside it.
 The last command creates a directory for the files that we write in this tutorial.
 
@@ -65,7 +65,7 @@ For example, with a `Width` of 5 and `LZC_TRAILING_ZERO_CNT`:
 | `00000` | 4 | 1 |
 
 Going through the bits one by one would give a long combinational path.
-Instead, the [RTL](../../../src/cc_lzc.sv) builds a binary tree of multiplexers, whose depth is only `$clog2(Width)`.
+Instead, the [RTL](../examples/cc_lzc/rtl/cc_lzc.sv) builds a binary tree of multiplexers, whose depth is only `$clog2(Width)`.
 Each node says whether there is a one among the input bits below it (`sel_nodes`), and where the first one is (`index_nodes`).
 It takes the index of its lower child if that has a one, and the index of its upper child otherwise:
 
@@ -88,7 +88,7 @@ Keep this leaf in mind, as this is where the bug was.
 ## The spec
 
 What the tree computes is hard to see from its index arithmetic.
-The [spec](../../specs/cc_lzc/cc_lzc_spec.sv) of `cc_lzc` says it directly.
+The [spec](../examples/cc_lzc/spec/cc_lzc_spec.sv) of `cc_lzc` says it directly.
 It has the same ports, and does go through the bits one by one:
 
 ```systemverilog
@@ -154,7 +154,7 @@ parameters:
 pulp-formal prove cc_lzc --scope build/tutorial/scope.yaml --flist build/formal.flist
 ```
 
-After about ten seconds, pulp-formal reports:
+After a few seconds, pulp-formal reports:
 
 ```
 cc_lzc: VERIFIED_FOR_DECLARED_CONFIGURATIONS
@@ -162,7 +162,7 @@ cc_lzc: VERIFIED_FOR_DECLARED_CONFIGURATIONS
   spec: cc_lzc_spec (executable)
   configurations proven: 8 of 8 declared
   parameters: Width 1, 2, 4, 8; Mode LZC_TRAILING_ZERO_CNT, LZC_LEADING_ZERO_CNT
-  report: /work/formal/build/cc_lzc/report.json
+  report: /work/examples/cc_lzc/build/cc_lzc/report.json
 ```
 
 All obligations are proven, so the [claim](obligations.md#report) is the strongest that a list of configurations allows.
@@ -196,7 +196,7 @@ Let's look at the harness of [`conformance`](obligations.md#conformance).
 Its top module gives the same free input to the RTL and to the spec, and has one assertion for each output:
 
 ```systemverilog
-module pf_conformance import /* ... */ cc_pkg::*; #(
+module pf_conformance import cc_pkg::*; #(
   parameter int unsigned Width = 2,
   parameter lzc_mode_e Mode = LZC_LEADING_ZERO_CNT,
   localparam int unsigned CntWidth = cc_pkg::idx_width(Width)
@@ -252,11 +252,11 @@ setundef -undriven -anyseq
 ### Putting the bug back
 
 Until [commit `7b9eae4`](https://github.com/pulp-platform/common_cells/commit/7b9eae4), the leaves without input bits gave the index 0 instead of `Width - 1`.
-Put this back in `src/cc_lzc.sv`, by hand or with:
+Put this back in `rtl/cc_lzc.sv`, by hand or with:
 
 ```sh
-sed -i "s/= (NumLevels)'(Width - 1);/= '0;/" ../src/cc_lzc.sv
-git diff ../src/cc_lzc.sv
+sed -i "s/= (NumLevels)'(Width - 1);/= '0;/" rtl/cc_lzc.sv
+git diff rtl/cc_lzc.sv
 ```
 
 ```diff
@@ -306,7 +306,7 @@ cc_lzc: PARTIALLY_VERIFIED
   FAILED Mode=LZC_TRAILING_ZERO_CNT,Width=6:conformance: counterexample found (failed: pf_equal_cnt_o)
   FAILED Mode=LZC_LEADING_ZERO_CNT,Width=5:conformance: counterexample found (failed: pf_equal_cnt_o)
   FAILED Mode=LZC_LEADING_ZERO_CNT,Width=6:conformance: counterexample found (failed: pf_equal_cnt_o)
-  report: /work/formal/build/cc_lzc/report.json
+  report: /work/examples/cc_lzc/build/cc_lzc/report.json
 ```
 
 This time the bug is caught, at widths 5 and 6.
@@ -341,7 +341,7 @@ This is the input of the [figure](#the-ip): it has no one, so the count comes fr
 Undo the change before you go on:
 
 ```sh
-git checkout ../src/cc_lzc.sv
+git checkout rtl/cc_lzc.sv
 ```
 
 ### How many configurations are enough?
@@ -349,7 +349,7 @@ git checkout ../src/cc_lzc.sv
 The scope that comes with `cc_lzc` lists all widths from 1 to 64, in both modes:
 
 ```sh
-pulp-formal prove cc_lzc --scope specs/cc_lzc/scope.yaml --flist build/formal.flist
+pulp-formal prove cc_lzc --scope scope.yaml --flist build/formal.flist
 ```
 
 ```
@@ -360,7 +360,7 @@ cc_lzc: VERIFIED_FOR_DECLARED_CONFIGURATIONS
   parameters: Width 1..64; Mode LZC_TRAILING_ZERO_CNT, LZC_LEADING_ZERO_CNT
 ```
 
-This takes about a minute and a half on a laptop, and it would have caught the bug.
+This takes about a minute on a laptop, and it would have caught the bug.
 But what about a width of 65?
 We could add it, and 66, and larger ones: for `cc_lzc`, the solver still needs only seconds at a width of 512.
 However, the list always ends somewhere, and nothing is proven beyond it.
@@ -374,7 +374,7 @@ Part 2 turns this reasoning into a proof.
 
 [Lean](https://lean-lang.org) is a programming language in which one can also state and prove theorems.
 A theorem can start with "for all widths", and Lean's checker accepts a proof only if every step of it holds.
-[sv2lean](../../sv2lean/docs/index.md) translates SystemVerilog to Lean without elaborating it, so its parameters remain variables.
+[sv2lean](https://github.com/colluca/sv2lean/blob/main/docs/index.md) translates SystemVerilog to Lean without elaborating it, so its parameters remain variables.
 
 Such proofs are not found by a solver, but written by a person or an AI agent.
 The `sv2lean` backend therefore works [in two phases](usage.md#single-phase-and-two-phase-backends): `prepare` generates the statements to prove, and `prove` checks the proofs.
@@ -382,7 +382,7 @@ The `sv2lean` backend therefore works [in two phases](usage.md#single-phase-and-
 ### Generating the statements
 
 ```sh
-pulp-formal prepare cc_lzc --scope specs/cc_lzc/scope.yaml --flist build/formal.flist
+pulp-formal prepare cc_lzc --scope scope.yaml --flist build/formal.flist
 ```
 
 The RTL, the spec and the harnesses are the same as in Part 1.
@@ -441,7 +441,7 @@ let index_nodes_7 := Op.mux (g_out_of_range p k_1) index_nodes_6 index_nodes_5
 ```
 
 You can recognize the RTL in it: the element `2 ** level - 1 + k` of `index_nodes` is set to `(NumLevels)'(Width - 1)`, if `g_out_of_range` holds.
-The [Translation](../../sv2lean/docs/translation.md) page of sv2lean explains the rules, and its section on [generate blocks](../../sv2lean/docs/translation.md#generate-blocks) covers trees like this one.
+The [Translation](https://github.com/colluca/sv2lean/blob/main/docs/translation.md) page of sv2lean explains the rules, and its section on [generate blocks](https://github.com/colluca/sv2lean/blob/main/docs/translation.md#generate-blocks) covers trees like this one.
 
 `run` is a program, so we can also try it out.
 Save this as `build/tutorial/Eval.lean`:
@@ -469,7 +469,7 @@ and run it among the generated files:
 
 These are 3-bit vectors of value 3, 4 and 4, as in the [table](#the-ip) above.
 The first two arguments of `run` are the parameters and the inputs.
-The third one holds the [choices](../../sv2lean/docs/translation.md#procedural-code-and-choices): one value for each signal that SystemVerilog may leave undefined, such as a bit that no assignment drives.
+The third one holds the [choices](https://github.com/colluca/sv2lean/blob/main/docs/translation.md#procedural-code-and-choices): one value for each signal that SystemVerilog may leave undefined, such as a bit that no assignment drives.
 These are the free values of the [harnesses](obligations.md#harnesses), which `setundef` introduced in Part 1, so what we prove must hold for all of them.
 
 ### The statements to prove
@@ -497,7 +497,7 @@ For example, every index must be in range, no bit of the tree may have two drive
 
 ### The proof
 
-The proofs of `cc_lzc` are in [`specs/cc_lzc/lean_proofs/Proofs.lean`](../../specs/cc_lzc/lean_proofs/Proofs.lean).
+The proofs of `cc_lzc` are in [`lean_proofs/Proofs.lean`](../examples/cc_lzc/lean_proofs/Proofs.lean).
 They follow the reasoning of an engineer who looks at the tree, and start from a definition of what both the RTL and the spec compute, the position of the first one:
 
 ```lean
@@ -542,7 +542,7 @@ theorem conformance : Propositions.conformance := by
 ### Checking the proof
 
 ```sh
-pulp-formal prove cc_lzc --backend sv2lean --scope specs/cc_lzc/scope.yaml --flist build/formal.flist
+pulp-formal prove cc_lzc --backend sv2lean --scope scope.yaml --flist build/formal.flist
 ```
 
 ```
@@ -552,12 +552,12 @@ cc_lzc: VERIFIED
   parameters: free, of their declared types: Width int unsigned; Mode lzc_mode_e
   legal values: legal_width: (Width > 0) && (Width <= 32'h7FFF_FFFF)
   scope grid: not used
-  report: /work/formal/build/cc_lzc/report.json
+  report: /work/examples/cc_lzc/build/cc_lzc/report.json
 ```
 
 The claim is now `VERIFIED`, with no restriction to a list of configurations.
 The report names the parameter values that it covers: all that the spec declares legal, i.e., every width from 1 to 2<sup>31</sup> − 1, in both modes.
-Checking the proof takes a few seconds, less than the 8 configurations of Part 1.
+Checking the proof takes only a few seconds, however many values it covers.
 
 pulp-formal does not take the word of the proof file for it.
 It translates the current RTL and spec again, compiles the proofs against the result, and has Lean list what each theorem depends on.
@@ -567,7 +567,7 @@ You can see this with the scaffold:
 ```sh
 mkdir -p build/tutorial/lean_proofs
 cp build/cc_lzc/free/Proofs.scaffold.lean build/tutorial/lean_proofs/Proofs.lean
-pulp-formal prove cc_lzc --backend sv2lean --scope specs/cc_lzc/scope.yaml --flist build/formal.flist \
+pulp-formal prove cc_lzc --backend sv2lean --scope scope.yaml --flist build/formal.flist \
     --lean-proofs build/tutorial/lean_proofs
 ```
 
@@ -584,8 +584,8 @@ The 3 obligations that are proven need no Lean: the scope, the ports, and that t
 Put the bug back, and check the proof:
 
 ```sh
-sed -i "s/= (NumLevels)'(Width - 1);/= '0;/" ../src/cc_lzc.sv
-pulp-formal prove cc_lzc --backend sv2lean --scope specs/cc_lzc/scope.yaml --flist build/formal.flist
+sed -i "s/= (NumLevels)'(Width - 1);/= '0;/" rtl/cc_lzc.sv
+pulp-formal prove cc_lzc --backend sv2lean --scope scope.yaml --flist build/formal.flist
 ```
 
 ```
@@ -624,7 +624,7 @@ Lean prints nothing, so it accepts the theorem: no proof of `conformance` can ex
 Restore the RTL:
 
 ```sh
-git checkout ../src/cc_lzc.sv
+git checkout rtl/cc_lzc.sv
 ```
 
 ## Which one to use
@@ -637,7 +637,7 @@ Both parts start from the same RTL, spec and harnesses, and differ in how the ha
 | Who finds the proof | The solver | A person or an AI agent; Lean checks it |
 | If the RTL is wrong | A counterexample | The proof no longer compiles |
 | After a change of the RTL | Run it again | The proof may need an update |
-| What it can read | All that Yosys can read, if it is combinational | The [subset](../../sv2lean/docs/subset.md) that sv2lean supports, if it is combinational |
+| What it can read | All that Yosys can read, if it is combinational | The [subset](https://github.com/colluca/sv2lean/blob/main/docs/subset.md) that sv2lean supports, if it is combinational |
 | What you trust | Yosys and the solver | sv2lean's translation and Lean's checker |
 
 They complement each other.
@@ -647,6 +647,6 @@ Even then, keep the scope: it takes a few seconds to rule out a real bug before 
 
 ## Next steps
 
-- [`cc_binary_to_gray`](../../specs/cc_binary_to_gray) is the other IP that is proven for all parameter values. Its proof is much shorter, and is a good one to read next.
-- [Translation](../../sv2lean/docs/translation.md) and [Verification](../../sv2lean/docs/verification.md), in the documentation of sv2lean, show how the Lean programs follow from the SystemVerilog, and the statements from a harness.
+- [`cc_binary_to_gray`](../tests/fixtures/cc_binary_to_gray), an IP that pulp-formal is tested on, is proven for all parameter values too. Its proof is much shorter, and is a good one to read next.
+- [Translation](https://github.com/colluca/sv2lean/blob/main/docs/translation.md) and [Verification](https://github.com/colluca/sv2lean/blob/main/docs/verification.md), in the documentation of sv2lean, show how the Lean programs follow from the SystemVerilog, and the statements from a harness.
 - [Architecture](architecture.md) describes how pulp-formal itself is built.

@@ -18,7 +18,7 @@ Each backend requires its own tools to be installed:
 |---|---|
 | `yosys` | [Yosys](https://github.com/YosysHQ/yosys) with the [yosys-slang](https://github.com/povik/yosys-slang) plugin, and [SymbiYosys](https://github.com/YosysHQ/sby) |
 | `jasper` | Cadence Jasper, and Yosys with the yosys-slang plugin, to read the design |
-| `sv2lean` | [sv2lean](https://github.com/pulp-platform/sv2lean), with its Lean package built once (`cd <sv2lean>/lean && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
+| `sv2lean` | [sv2lean](https://github.com/colluca/sv2lean), with its Lean package built once (`cd <sv2lean>/lean && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
 
 We provide a Docker image built from the [`Dockerfile`](../Dockerfile) at the root of the repository, which installs pulp-formal with the `yosys` and `sv2lean` backends.
 

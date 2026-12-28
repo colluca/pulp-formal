@@ -37,7 +37,7 @@ RUN mkdir -p /opt/yosys/bin /opt/yosys/share /opt/bin \
 # The sources of sv2lean, at the root of this stage, as in a local copy given with
 # --build-context, which replaces this stage.
 FROM scratch AS sv2lean
-ARG SV2LEAN_GIT=https://github.com/pulp-platform/sv2lean.git#main
+ARG SV2LEAN_GIT=https://github.com/colluca/sv2lean.git#main
 ADD ${SV2LEAN_GIT} /
 
 # The Ubuntu release of IIC-OSIC-TOOLS, whose libraries its tools are linked to.
@@ -85,6 +85,10 @@ RUN for tool in sv2lean pulp-formal; do \
         --no-default-groups --no-cache --python 3.12 \
       && ln -s "/opt/venvs/$tool/bin/$tool" /usr/local/bin/; \
     done
+
+# git refuses a repository that belongs to another user. The one mounted at /work can appear to,
+# depending on how Docker shares the host's files.
+RUN git config --system --add safe.directory '*'
 
 WORKDIR /work
 CMD ["bash"]

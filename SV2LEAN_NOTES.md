@@ -7,6 +7,9 @@ and, from M1, the shared parameterized harnesses, the `sv2lean` backend and its 
 `formal/sv2lean/docs/`. Nothing here is a verification claim
 about an IP.
 
+These notes were written while both tools were part of common_cells: their paths, branches and
+commits are those of [common_cells](https://github.com/colluca/common_cells/tree/sv2lean).
+
 Baseline: `adb8def` on branch `sv2lean`, unchanged at the start of M0.
 
 ## M1 status (2026-12-21)
