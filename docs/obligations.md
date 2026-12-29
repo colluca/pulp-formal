@@ -275,7 +275,7 @@ It is one of:
 
 | Claim | When |
 |---|---|
-| `VERIFIED` | Every obligation is proven, for every legal value of the parameters (`sv2lean` only) |
+| `VERIFIED` | Every obligation is proven, for every legal value of the parameters (`svlean` only) |
 | `VERIFIED_FOR_DECLARED_CONFIGURATIONS` | Every obligation is proven, but only for the configurations that the scope declares |
 | `RTL_AS_SPEC`, `RTL_AS_SPEC_FOR_DECLARED_CONFIGURATIONS` | The same two claims for an RTL-as-spec IP: its RTL is a valid spec. Nothing was proven against it, so it is not verified |
 | `PARTIALLY_VERIFIED` | Only some configurations are fully proven |

@@ -7,8 +7,8 @@
 #
 # Inputs: PULP_FORMAL_BUILDDIR (default: build, next to the including Makefile), UV (uv),
 # PULP_FORMAL_PYTHON (3.12, the Python version uv installs pulp-formal with), BACKEND (yosys,
-# jasper or sv2lean; yosys), the tool commands YOSYS, SBY and JASPER, and for BACKEND=sv2lean,
-# SV2LEAN, the sv2lean to run (otherwise the one on PATH), with its Lean package built.
+# jasper or svlean; yosys), the tool commands YOSYS, SBY and JASPER, and for BACKEND=svlean,
+# SVLEAN, the svlean to run (otherwise the one on PATH), with its Lean package built.
 # Outputs: PULP_FORMAL, the installed pulp-formal, and the targets
 # $(PULP_FORMAL_VENV)/installed, pulp_formal_test and pulp_formal_docs.
 
@@ -37,10 +37,10 @@ $(PULP_FORMAL_VENV)/installed: $(PULP_FORMAL_DIR)/pyproject.toml $(PULP_FORMAL_D
 
 # Tests of pulp-formal, with the backend BACKEND and the same tool commands as the proofs.
 # The tool commands are passed explicitly, as an including Makefile may not export them. The
-# sv2lean backend's tests find sv2lean on PATH.
+# svlean backend's tests find svlean on PATH.
 pulp_formal_test: $(PULP_FORMAL_VENV)/installed
 	cd $(PULP_FORMAL_DIR) && YOSYS="$(YOSYS)" SBY="$(SBY)" JASPER="$(JASPER)" \
-		PATH="$(if $(SV2LEAN),$(dir $(SV2LEAN)):)$$PATH" \
+		PATH="$(if $(SVLEAN),$(dir $(SVLEAN)):)$$PATH" \
 		$(PULP_FORMAL_VENV)/bin/pytest --backend $(BACKEND)
 
 # The documentation (mkdocs.yml): the pages in docs/ and the reference of the Python package,

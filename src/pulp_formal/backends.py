@@ -11,7 +11,7 @@ is a dict with `status`, `detail` and `evidence`.
 
 # The backend used unless another is chosen.
 DEFAULT = 'yosys'
-NAMES = ('yosys', 'jasper', 'sv2lean')
+NAMES = ('yosys', 'jasper', 'svlean')
 
 # The bindings of the parameters of a harness.
 CONCRETE = 'concrete'   # the values of one configuration of the scope
@@ -51,7 +51,7 @@ def get(name):
     if name == 'jasper':
         from .jasper_backend import JasperBackend
         return JasperBackend()
-    if name == 'sv2lean':
+    if name == 'svlean':
         from .lean_backend import LeanBackend
         return LeanBackend()
     raise ValueError('unknown backend {}'.format(name))

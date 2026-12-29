@@ -72,7 +72,7 @@
   <rect x="289" y="275" width="182" height="70" rx="6" fill="#eceff1" stroke="#888" stroke-width="1.5" stroke-dasharray="5 4"/>
   <g text-anchor="middle">
     <a href="../backends/" target="_top"><text x="380" y="304" font-weight="bold">Backends</text></a>
-    <text x="380" y="326" fill="#555" font-size="12">Yosys, Jasper or sv2lean</text>
+    <text x="380" y="326" fill="#555" font-size="12">Yosys, Jasper or SVLean</text>
   </g>
 
   <!-- Arrow out -->

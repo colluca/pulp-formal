@@ -2,10 +2,10 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-# The tests of pulp-formal with the sv2lean backend, and the documentation, which is deployed to
+# The tests of pulp-formal with the svlean backend, and the documentation, which is deployed to
 # https://colluca.github.io/pulp-formal/ from the main branch. uv installs both tools from their
 # lockfiles, with Python 3.12 (PULP_FORMAL_PYTHON in pulp-formal.mk). The tests take the latest
-# sv2lean, so they also run every week, to notice when a change there breaks pulp-formal. The tests
+# SVLean, so they also run every week, to notice when a change there breaks pulp-formal. The tests
 # with the yosys backend are in docker.yml.
 
 name: ci
@@ -23,19 +23,19 @@ permissions:
   contents: read
 
 jobs:
-  test-sv2lean:
-    name: Tests (sv2lean backend)
+  test-svlean:
+    name: Tests (svlean backend)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           path: pulp-formal
-      - name: Checkout sv2lean
+      - name: Checkout SVLean
         uses: actions/checkout@v6
         with:
-          repository: colluca/sv2lean
-          path: sv2lean
+          repository: colluca/svlean
+          path: svlean
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
         with:
@@ -53,22 +53,22 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.elan/toolchains
-          key: lean-toolchain-${{ hashFiles('sv2lean/lean/lean-toolchain') }}
+          key: lean-toolchain-${{ hashFiles('svlean/lean/lean-toolchain') }}
       - name: Cache the Lean packages
         uses: actions/cache@v6
         with:
-          path: sv2lean/lean/.lake
-          key: lean-lake-${{ hashFiles('sv2lean/lean/lean-toolchain', 'sv2lean/lean/lake-manifest.json', 'sv2lean/lean/**/*.lean') }}
+          path: svlean/lean/.lake
+          key: lean-lake-${{ hashFiles('svlean/lean/lean-toolchain', 'svlean/lean/lake-manifest.json', 'svlean/lean/**/*.lean') }}
           restore-keys: lean-lake-
-      - name: Install sv2lean
-        working-directory: sv2lean
+      - name: Install SVLean
+        working-directory: svlean
         run: |
           uv sync --locked --python 3.12 --no-default-groups
-          make sv2lean_lean
+          make svlean_lean
       - name: Run the tests
         run: |
-          make -C pulp-formal pulp_formal_test BACKEND=sv2lean \
-            SV2LEAN="$GITHUB_WORKSPACE/sv2lean/.venv/bin/sv2lean"
+          make -C pulp-formal pulp_formal_test BACKEND=svlean \
+            SVLEAN="$GITHUB_WORKSPACE/svlean/.venv/bin/svlean"
 
   docs:
     name: Docs

@@ -1,18 +1,18 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
-"""The `sv2lean` backend: proofs in Lean, for every value of the parameters at once.
+"""The `svlean` backend: proofs in Lean, for every value of the parameters at once.
 
 It binds the parameters freely: one job covers every value of the DUT's public parameters, of
 their declared SV types, that satisfies the parameter-only assumptions of the canonical spec.
 The scope's grid of values is not used. The harnesses are those of `harnesses.py`, as for every
 backend, with their parameters left free.
 
-sv2lean, a separate tool, translates each harness (its top module and its role table) and the
+SVLean, a separate tool, translates each harness (its top module and its role table) and the
 modules it instantiates into Lean, and lowers each harness's objective to a proposition; this
 backend names those propositions after the obligations (`Propositions.lean`), with the
 expected theorem names, builds them in a fresh workspace and admits the proofs of a checked-in
-proof module (`proof_admission.py`). Nothing here, or in sv2lean, writes or chooses a proof.
+proof module (`proof_admission.py`). Nothing here, or in SVLean, writes or chooses a proof.
 
     prepare: translate, build the propositions, write a scaffold and instructions; nothing is
              proven. The command that translates the harnesses is written to `command.sh`, and
@@ -88,7 +88,7 @@ def _base(job):
 
 def _flist(job, files):
     """The text of a slang command file in the working directory of the job, with the sources of
-    the scope and `files`. Its paths are relative: sv2lean records its hash, which then does not
+    the scope and `files`. Its paths are relative: SVLean records its hash, which then does not
     depend on where the repository is."""
     paths = [os.path.relpath(str(f), str(job.workdir)) for f in [job.scope['flist']] + files]
     return '-F ' + ''.join(p + '\n' for p in paths)
@@ -101,17 +101,17 @@ def proof_dir(job):
 
 
 class LeanBackend(Backend):
-    name = 'sv2lean'
+    name = 'svlean'
     fragments = ('combinational',)
     binding = FREE
 
-    def versions(self, sv2lean, lake, **_):
+    def versions(self, svlean, lake, **_):
         lake = _lake(lake)
         out = {}
-        rc, text = _run(sv2lean + ['--version'], '.', 60)
-        out['sv2lean'] = text.strip().splitlines()[-1] if rc == 0 and text.strip() else \
+        rc, text = _run(svlean + ['--version'], '.', 60)
+        out['svlean'] = text.strip().splitlines()[-1] if rc == 0 and text.strip() else \
             'unavailable: ' + text.strip()[-200:]
-        rc, path = _run(sv2lean + ['lean-path'], '.', 60)
+        rc, path = _run(svlean + ['lean-path'], '.', 60)
         if rc == 0:
             lean_dir = path.strip().splitlines()[-1]
             rc, text = _run(lake + ['env', 'lean', '--version'], lean_dir, 120)
@@ -125,19 +125,19 @@ class LeanBackend(Backend):
     # The fragment ---------------------------------------------------------------------------
 
     def fragment(self, job, design):
-        """sv2lean translates the DUT and the spec within its supported subset, which is
+        """SVLean translates the DUT and the spec within its supported subset, which is
         stateless for a combinational scope."""
         out = job.workdir / 'fragment'
         rc, text = self._translate(job, job.scope['flist'], out,
                                    ['--top', job.scope['dut'], '--top', job.scope['spec']])
         if rc is None:
-            return {'status': TIMEOUT, 'evidence': None, 'detail': 'sv2lean timed out'}
+            return {'status': TIMEOUT, 'evidence': None, 'detail': 'SVLean timed out'}
         diag = _diagnostics(out)
         if rc != 0:
             kind = diag[0]['kind'] if diag else 'error'
             return {'status': ERROR if kind == 'input' or not diag else UNSUPPORTED,
                     'evidence': str(out / 'diagnostics.json'),
-                    'detail': 'sv2lean cannot translate the designs: {}'.format(
+                    'detail': 'SVLean cannot translate the designs: {}'.format(
                         _describe(diag) or text.strip()[-500:])}
         man = json.loads((out / 'manifest.json').read_text())
         state = [m['name'] for m in man['modules'] if m['sequential']]
@@ -152,13 +152,13 @@ class LeanBackend(Backend):
                     'detail': 'concurrent properties {} (only immediate ones are '
                               'translated)'.format(concurrent)}
         return {'status': PROVEN, 'evidence': str(out / 'manifest.json'),
-                'detail': 'sv2lean translates {} within its subset, with every public parameter '
+                'detail': 'SVLean translates {} within its subset, with every public parameter '
                           'free; immediate assertions and assumptions only'.format(
                               [m['name'] for m in man['modules']])}
 
     def _translate(self, job, flist, out, args, record=None):
-        """Run sv2lean in the working directory of the job, which also holds `out`."""
-        cmd = job.sv2lean + ['translate', '--flist', str(flist), '--base', _base(job)] + \
+        """Run SVLean in the working directory of the job, which also holds `out`."""
+        cmd = job.svlean + ['translate', '--flist', str(flist), '--base', _base(job)] + \
             ['-D' + d for d in DEFINES] + args + ['--out', out.name]
         return _run(cmd, job.workdir, job.timeout, record=record)
 
@@ -190,19 +190,19 @@ class LeanBackend(Backend):
         objectives.write_text(json.dumps(specs, indent=1) + '\n')
         flist = wd / 'sources.f'
         flist.write_text(_flist(job, [design.binds] + [m.path for m in todo]))
-        out = wd / 'sv2lean'
+        out = wd / 'svlean'
         rc, text = self._translate(job, flist.name, out, ['--objectives', objectives.name],
                                    record=wd / 'command.sh')
         if rc != 0:
             diag = _diagnostics(out)
             status = UNSUPPORTED if diag and diag[0]['kind'] != 'input' else ERROR
-            detail = 'sv2lean cannot translate the harnesses: {}'.format(
+            detail = 'SVLean cannot translate the harnesses: {}'.format(
                 _describe(diag) or (text or '').strip()[-500:])
             res.update({m.name: {'status': status, 'evidence': str(out / 'diagnostics.json'),
                                  'detail': detail} for m in todo})
             return res, None
         man = json.loads((out / 'manifest.json').read_text())
-        rc, path = _run(job.sv2lean + ['lean-path'], wd, 60)
+        rc, path = _run(job.svlean + ['lean-path'], wd, 60)
         lean_dir = Path(path.strip().splitlines()[-1]) if rc == 0 else None
         workspace = wd / 'lean'
         names = [(m.name, t) for m in todo for t in theorems(m.name)]
@@ -230,8 +230,8 @@ class LeanBackend(Backend):
             return res, cov
         trusted = sorted(workspace.glob('Gen/*.lean')) + [workspace / 'Propositions.lean']
         # The semantics, with their compiled modules in their own package.
-        for mod in ['SVCore'] + ['SVCore/' + f.stem for f in sorted(
-                lean_dir.glob('SVCore/*.lean'))]:
+        for mod in ['SVLean/Core'] + ['SVLean/Core/' + f.stem for f in sorted(
+                lean_dir.glob('SVLean/Core/*.lean'))]:
             trusted += [lean_dir / (mod + '.lean'),
                         lean_dir / '.lake' / 'build' / 'lib' / 'lean' / (mod + '.olean')]
         proof = proof_dir(job) / 'Proofs.lean'
@@ -260,9 +260,9 @@ class LeanBackend(Backend):
 
     def _workspace(self, workspace, out, lean_dir, harnesses, design, man, job):
         """Write the Lake workspace of the propositions; a result for every harness if it cannot."""
-        if lean_dir is None or not (lean_dir / 'SVCore.lean').is_file():
+        if lean_dir is None or not (lean_dir / 'SVLean/Core.lean').is_file():
             return {'status': ERROR, 'evidence': None,
-                    'detail': "sv2lean's Lean library (SVCore) was not found"}
+                    'detail': "SVLean's Lean library (SVLean.Core) was not found"}
         asiclib = lean_dir / '.lake' / 'packages' / 'asiclib'
         if not asiclib.is_dir():
             return {'status': ERROR, 'evidence': None,
@@ -276,7 +276,7 @@ class LeanBackend(Backend):
             '# Generated by pulp-formal: the propositions of {} with free parameters.'.format(
                 job.scope['dut']),
             'name = "pulp_formal_propositions"', 'defaultTargets = ["Propositions"]', '',
-            '[[require]]', 'name = "sv2lean"', 'path = "{}"'.format(lean_dir), '',
+            '[[require]]', 'name = "svlean"', 'path = "{}"'.format(lean_dir), '',
             '[[require]]', 'name = "asiclib"', 'path = "{}"'.format(asiclib), '',
             '[[lean_lib]]', 'name = "Gen"', 'globs = ["Gen.+"]', 'roots = []', '',
             '[[lean_lib]]', 'name = "Propositions"', '',
@@ -285,7 +285,7 @@ class LeanBackend(Backend):
         lines = ['/-',
                  'Generated by pulp-formal: the propositions of the obligations of `{}` with free '
                  'parameters. Do not edit.'.format(job.scope['dut']), '',
-                 'Each proposition is the objective that sv2lean lowered from a harness of',
+                 'Each proposition is the objective that SVLean lowered from a harness of',
                  '`harnesses.py`; a proof module proves `Proofs.<name> : Propositions.<name>`.', '-/']
         lines += ['import Gen.pf_{}'.format(m.name) for m in harnesses]
         lines += ['', 'namespace Propositions', '']

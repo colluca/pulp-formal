@@ -4,8 +4,8 @@
 """Admission of Lean proofs: a theorem counts only if the trusted checker accepts it.
 
 The checker owns everything but the proof module: it regenerates the propositions from the current
-sources (sv2lean, then `lean_backend`), builds them in a fresh workspace against the pinned
-semantic library (SVCore), and only then adds the proof module. A required theorem is accepted
+sources (SVLean, then `lean_backend`), builds them in a fresh workspace against the pinned
+semantic library (SVLean.Core), and only then adds the proof module. A required theorem is accepted
 when:
 
 1. the proof module passes the static checks below (imports, forbidden commands);
@@ -41,8 +41,8 @@ from .util import run_cmd
 
 # The modules a proof may import: the propositions, the generated programs, the semantics,
 # ASIClib, and Lean's own standard library.
-ALLOWED_IMPORTS = re.compile(r'^(Propositions|Gen(\.\S+)?|SVCore(\.\S+)?|ASIClib\.\S+|Std(\.\S+)?|'
-                             r'Init(\.\S+)?)$')
+ALLOWED_IMPORTS = re.compile(r'^(Propositions|Gen(\.\S+)?|SVLean\.Core(\.\S+)?|ASIClib\.\S+|'
+                             r'Std(\.\S+)?|Init(\.\S+)?)$')
 # Commands a proof never needs, which run code at elaboration time or add trust.
 FORBIDDEN = [
     (re.compile(r'#eval\b'), '#eval'), (re.compile(r'#exit\b'), '#exit'),
@@ -76,7 +76,7 @@ def static_check(text):
         if m:
             for name in m.group(1).split():
                 if not ALLOWED_IMPORTS.match(name):
-                    problems.append('import of {} (allowed: Propositions, Gen.*, SVCore*, '
+                    problems.append('import of {} (allowed: Propositions, Gen.*, SVLean.Core*, '
                                     'ASIClib.*, Std*)'.format(name))
     stripped = re.sub(r'/-.*?-/', ' ', text, flags=re.S)
     stripped = re.sub(r'--[^\n]*', ' ', stripped)

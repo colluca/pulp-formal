@@ -94,7 +94,7 @@ def cells(row):
 
 
 
-def test_a_report_of_the_sv2lean_backend(tree):
+def test_a_report_of_the_svlean_backend(tree):
     """A report with free parameters is verified for all of them, and adds no configuration
     to those proven."""
     configs = ['W=1', 'W=2']

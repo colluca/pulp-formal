@@ -4,9 +4,9 @@
 """The admission of Lean proofs rejects what is not a proof of the exact proposition.
 
 Each test writes a proof module against a small module of propositions, in a Lake workspace
-like the one the `sv2lean` backend writes, and checks the verdict of `proof_admission.admit`.
-Those that build it are `sv2lean_only`: they need sv2lean (on the path, or installed next
-to pulp-formal), Lake and sv2lean's built Lean package."""
+like the one the `svlean` backend writes, and checks the verdict of `proof_admission.admit`.
+Those that build it are `svlean_only`: they need SVLean (on the path, or installed next
+to pulp-formal), Lake and SVLean's built Lean package."""
 
 import os
 import shutil
@@ -19,7 +19,7 @@ import pytest
 from pulp_formal import proof_admission
 from pulp_formal.proof_admission import ERROR, MISSING, PROVEN
 
-SV2LEAN = shutil.which('sv2lean') or str(Path(sys.executable).parent / 'sv2lean')
+SVLEAN = shutil.which('svlean') or str(Path(sys.executable).parent / 'svlean')
 
 
 def lake():
@@ -27,8 +27,8 @@ def lake():
 
 
 def lean_dir():
-    """The directory of sv2lean's Lean package."""
-    return Path(subprocess.check_output([SV2LEAN, 'lean-path'], universal_newlines=True).strip())
+    """The directory of SVLean's Lean package."""
+    return Path(subprocess.check_output([SVLEAN, 'lean-path'], universal_newlines=True).strip())
 
 
 PROPOSITIONS = '''namespace Propositions
@@ -60,7 +60,7 @@ def workspace(tmp_path):
     shutil.copy(str(lean / 'lean-toolchain'), str(ws / 'lean-toolchain'))
     (ws / 'lakefile.toml').write_text('\n'.join([
         'name = "admission_test"', 'defaultTargets = ["Propositions"]',
-        '[[require]]', 'name = "sv2lean"', 'path = "{}"'.format(lean),
+        '[[require]]', 'name = "svlean"', 'path = "{}"'.format(lean),
         '[[require]]', 'name = "asiclib"',
         'path = "{}"'.format(lean / '.lake' / 'packages' / 'asiclib'),
         '[[lean_lib]]', 'name = "Propositions"', '[[lean_lib]]', 'name = "Proofs"', '']))
@@ -78,14 +78,14 @@ def admit(ws, tmp_path, text, theorems=THEOREMS):
                                  env())
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_a_proof_of_every_proposition_is_accepted(workspace, tmp_path):
     res = admit(workspace, tmp_path, GOOD)
     assert {t: r['status'] for t, r in res.items()} == {t: PROVEN for t, _ in THEOREMS}
     assert set(res['Proofs.two_bits']['axioms']) <= set(proof_admission.APPROVED_AXIOMS)
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 @pytest.mark.parametrize('proof,status,why', [
     # sorry compiles, with a warning; the audit finds sorryAx.
     (GOOD.replace('fun n => rfl', 'by sorry'), MISSING, 'sorryAx'),
@@ -107,7 +107,7 @@ def test_a_wrong_or_missing_proof_of_one_proposition_is_rejected(workspace, tmp_
     assert res['Proofs.two_bits']['status'] == PROVEN
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 @pytest.mark.parametrize('extra,why', [
     ('axiom cheat : Propositions.add_zero', 'axiom'),
     ('theorem t : 2 + 2 = 4 := by native_decide', 'native_decide'),
@@ -145,7 +145,7 @@ elab (priority := high) "#asiclib_audit_pure " t:ident " : " p:ident : command =
 """
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 @pytest.mark.parametrize('proof,status,why', [
     # The kernel never saw the theorem.
     (FORGED, ERROR, 'the kernel does not accept'),
@@ -160,13 +160,13 @@ def test_a_proof_module_cannot_forge_a_proof_with_its_own_commands(workspace, tm
     assert res['status'] == status and why in res['detail'], res
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_an_unapproved_import_is_refused(workspace, tmp_path):
     res = admit(workspace, tmp_path, 'import Lean\n' + GOOD)
     assert all(r['status'] == ERROR and 'import of Lean' in r['detail'] for r in res.values())
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_a_proof_module_that_does_not_compile_is_an_error(workspace, tmp_path):
     res = admit(workspace, tmp_path, GOOD.replace('fun n => rfl', 'fun n => n'))
     assert all(r['status'] == ERROR and 'does not compile' in r['detail']
@@ -178,7 +178,7 @@ def test_no_proof_module_is_missing(tmp_path):
     assert all(r['status'] == MISSING for r in res.values())
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_a_trusted_file_that_changes_during_the_build_rejects_everything(workspace, tmp_path,
                                                                           monkeypatch):
     """Kernel checks do not isolate a proof module's elaboration from the machine: the

@@ -4,9 +4,9 @@ Licensed under the Apache License, Version 2.0, see LICENSE for details.
 SPDX-License-Identifier: Apache-2.0
 -/
 import Propositions
-import SVCore.Lemmas
+import SVLean.Core.Lemmas
 
-open SVCore
+open SVLean.Core
 
 namespace Proofs
 
@@ -98,7 +98,7 @@ theorem tree {t : Nat → Bool} {found : Nat → Bool} {index : Nat → Nat} {L 
 
 /-! ## The generated programs
 
-What remains is to show that the programs that sv2lean generates from the RTL and from the spec
+What remains is to show that the programs that SVLean generates from the RTL and from the spec
 find the first one, too. -/
 
 /-! ### Loops -/

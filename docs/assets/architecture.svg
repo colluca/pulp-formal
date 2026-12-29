@@ -52,7 +52,7 @@
     <text x="279" y="254">derives the claim</text>
     <text x="618" y="102">SymbiYosys</text>
     <text x="618" y="178">Jasper</text>
-    <text x="618" y="254">sv2lean and Lean</text>
+    <text x="618" y="254">SVLean and Lean</text>
   </g>
 
   <!-- From the obligations to the backend, back with the results, and on to the report. The

@@ -18,11 +18,11 @@ Each backend requires its own tools to be installed:
 |---|---|
 | `yosys` | [Yosys](https://github.com/YosysHQ/yosys) with the [yosys-slang](https://github.com/povik/yosys-slang) plugin, and [SymbiYosys](https://github.com/YosysHQ/sby) |
 | `jasper` | Cadence Jasper, and Yosys with the yosys-slang plugin, to read the design |
-| `sv2lean` | [sv2lean](https://github.com/colluca/sv2lean), with its Lean package built once (`cd <sv2lean>/lean && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
+| `svlean` | [SVLean](https://github.com/colluca/svlean), with its Lean package built once (`cd <svlean>/lean && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
 
 Only the `jasper` backend supports [sequential](scopes.md) IPs.
 
-We provide a Docker image, which has pulp-formal with the `yosys` and `sv2lean` backends:
+We provide a Docker image, which has pulp-formal with the `yosys` and `svlean` backends:
 
 ```sh
 docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/colluca/pulp-formal
@@ -38,9 +38,9 @@ To build the image yourself, from the [`Dockerfile`](../Dockerfile), run `docker
 
 ```sh
 pulp-formal prove <dut> --scope <scope.yaml> --flist <file list> [--spec <module>]
-            [--backend yosys|jasper|sv2lean] [--builddir build] [--jobs N]
+            [--backend yosys|jasper|svlean] [--builddir build] [--jobs N]
 pulp-formal prove --manifest <manifest.yaml> --flist <file list>
-            [--backend yosys|jasper|sv2lean] [--builddir build] [--jobs N]
+            [--backend yosys|jasper|svlean] [--builddir build] [--jobs N]
 ```
 
 Options:
@@ -50,8 +50,8 @@ Options:
 - `--flist`: a slang command file that lists the sources of both the DUT and the spec, such as <code><a href="https://github.com/pulp-platform/bender">bender</a> script flist-plus</code> writes.
   Relative paths in it are relative to the file list.
 - `--spec`: the spec module, by default `<dut>_spec`.
-- `--backend`: the [backend](#backends), `yosys`, `jasper` or `sv2lean`, by default the `PULP_FORMAL_BACKEND` environment variable, or `yosys`.
-- `--yosys`, `--sby`, `--jasper`, `--sv2lean`, `--lake`: the commands of the respective tools, by default the `YOSYS`, `SBY`, `JASPER`, `SV2LEAN` and `LAKE` environment variables.
+- `--backend`: the [backend](#backends), `yosys`, `jasper` or `svlean`, by default the `PULP_FORMAL_BACKEND` environment variable, or `yosys`.
+- `--yosys`, `--sby`, `--jasper`, `--svlean`, `--lake`: the commands of the respective tools, by default the `YOSYS`, `SBY`, `JASPER`, `SVLEAN` and `LAKE` environment variables.
 
 `prove` writes `<builddir>/<dut>/report.json`, and fails unless every obligation is proven (see [Obligations and report](obligations.md#report)).
 It skips the IPs that the chosen backend does not support.
@@ -69,7 +69,7 @@ ips:
 
 With the `yosys` and `jasper` backends pulp-formal operates in a **single phase**: the solver finds the proofs itself, so a single command (`prove`) builds the harnesses and proves every obligation through the backend's solver.
 
-The `sv2lean` backend does not itself generate any proofs, so pulp-formal operates in **two phases** (`prepare` and `prove`):
+The `svlean` backend does not itself generate any proofs, so pulp-formal operates in **two phases** (`prepare` and `prove`):
 
 1. `pulp-formal prepare` builds the harnesses and translates them into Lean propositions, with a scaffold of the theorems to prove.
 2. A person, or an agent, writes proofs for the generated theorems.

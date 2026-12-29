@@ -37,7 +37,7 @@ def tool_versions(args):
 def _job_options(args):
     """The keyword arguments of a `gate.Job`."""
     return {'yosys': args.yosys, 'sby': args.sby, 'jasper': args.jasper,
-            'sv2lean': args.sv2lean, 'lake': args.lake, 'proof_dir': args.lean_proofs,
+            'svlean': args.svlean, 'lake': args.lake, 'proof_dir': args.lean_proofs,
             'timeout': args.timeout, 'backend': args.backend, 'action': args.action}
 
 
@@ -172,14 +172,14 @@ def add_build_options(p):
 def add_job_options(p):
     """How the tools of a `gate.Job` run: the options of `prove` and `prepare`."""
     p.add_argument('--timeout', type=int, default=900, help='per tool run, in seconds')
-    p.add_argument('--sv2lean', type=shlex.split,
-                   default=shlex.split(os.environ.get('SV2LEAN', 'sv2lean')),
-                   help='sv2lean command, for --backend sv2lean (default: $SV2LEAN, or sv2lean)')
+    p.add_argument('--svlean', type=shlex.split,
+                   default=shlex.split(os.environ.get('SVLEAN', 'svlean')),
+                   help='svlean command, for --backend svlean (default: $SVLEAN, or svlean)')
     p.add_argument('--lake', type=shlex.split,
                    default=shlex.split(os.environ.get('LAKE', 'lake')),
-                   help="Lake command, for --backend sv2lean (default: $LAKE, or lake, or elan's)")
+                   help="Lake command, for --backend svlean (default: $LAKE, or lake, or elan's)")
     p.add_argument('--lean-proofs', metavar='DIR', type=lambda d: str(Path(d).resolve()),
-                   help='directory of the proof module Proofs.lean for --backend sv2lean '
+                   help='directory of the proof module Proofs.lean for --backend svlean '
                         '(default: lean_proofs/ next to the scope file)')
 
 
@@ -204,13 +204,13 @@ def build_parser():
     p.set_defaults(func=prove, action='prove')
 
     q = sub.add_parser('prepare',
-                       help='with --backend sv2lean: generate the Lean propositions of every '
+                       help='with --backend svlean: generate the Lean propositions of every '
                             'obligation, with free parameters, and a proof scaffold; '
                             'proves nothing')
     add_ip_options(q, manifest=False)
     add_build_options(q)
     add_job_options(q)
-    q.add_argument('--backend', choices=('sv2lean',), default='sv2lean')
+    q.add_argument('--backend', choices=('svlean',), default='svlean')
     q.set_defaults(func=prove, action='prepare', manifest=None, jobs=1,
                    yosys=['yosys'], sby=['sby'], jasper=['jg'])
 

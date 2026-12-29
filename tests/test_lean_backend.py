@@ -1,11 +1,11 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
-"""End-to-end tests of the `sv2lean` backend on `cc_binary_to_gray`, with its free parameter.
+"""End-to-end tests of the `svlean` backend on `cc_binary_to_gray`, with its free parameter.
 
-They run `pulp-formal prepare` and `prove --backend sv2lean` on a copy of the fixture IP, with its
-checked-in proofs. They are `sv2lean_only`: they need sv2lean (on the path, or installed next to
-pulp-formal), Lake and sv2lean's built Lean package."""
+They run `pulp-formal prepare` and `prove --backend svlean` on a copy of the fixture IP, with its
+checked-in proofs. They are `svlean_only`: they need SVLean (on the path, or installed next to
+pulp-formal), Lake and SVLean's built Lean package."""
 
 import shutil
 import subprocess
@@ -15,7 +15,7 @@ import pytest
 from pulp_formal.report import UNVERIFIED, VERIFIED
 
 from conftest import FixtureRun
-from test_lean_admission import SV2LEAN, lake
+from test_lean_admission import SVLEAN, lake
 
 OBLIGATIONS = ('interface', 'fragment', 'spec.domain_determinism', 'spec.determinism',
                'spec.domain', 'conformance')
@@ -25,20 +25,20 @@ class Run(FixtureRun):
     """pulp-formal on a copy of cc_binary_to_gray."""
 
     def __init__(self, tmp_path):
-        super().__init__(tmp_path, 'cc_binary_to_gray', 'cc_binary_to_gray', 'sv2lean')
+        super().__init__(tmp_path, 'cc_binary_to_gray', 'cc_binary_to_gray', 'svlean')
 
     def lean(self, cmd):
-        """Run `prepare`, or `prove --backend sv2lean`."""
+        """Run `prepare`, or `prove --backend svlean`."""
         return self.run(cmd, self.dut, '--scope', self.scope, '--flist', self.flist,
-                        '--builddir', self.builddir, '--sv2lean', SV2LEAN, '--lake', lake(),
-                        *(['--backend', 'sv2lean'] if cmd == 'prove' else []))
+                        '--builddir', self.builddir, '--svlean', SVLEAN, '--lake', lake(),
+                        *(['--backend', 'svlean'] if cmd == 'prove' else []))
 
 
 def statuses(report):
     return {o['obligation']: o['status'] for o in report['obligations'] if 'obligation' in o}
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_prepare_writes_propositions_and_a_scaffold(tmp_path):
     run = Run(tmp_path)
     rc, out = run.lean('prepare')
@@ -58,7 +58,7 @@ def test_prepare_writes_propositions_and_a_scaffold(tmp_path):
     assert not (run.builddir / 'cc_binary_to_gray' / 'report.json').exists()
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_a_failed_prepare_points_to_its_report(tmp_path):
     run = Run(tmp_path)
     run.mutate('rtl/cc_binary_to_gray.sv', 'output logic [Width-1:0] z_o',
@@ -69,7 +69,7 @@ def test_a_failed_prepare_points_to_its_report(tmp_path):
     assert 'propositions not prepared, see {}'.format(report) in out and report.is_file()
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_the_recorded_command_repeats_the_translation(tmp_path):
     run = Run(tmp_path)
     rc, out = run.lean('prepare')
@@ -78,18 +78,18 @@ def test_the_recorded_command_repeats_the_translation(tmp_path):
 
     def files():
         return {str(p.relative_to(free)): p.read_text()
-                for p in (free / 'sv2lean').rglob('*') if p.is_file()}
+                for p in (free / 'svlean').rglob('*') if p.is_file()}
 
     # The file list has only relative paths: it is the same wherever the repository is.
     assert (free / 'sources.f').read_text().splitlines()[-1] == '../harnesses/conformance/top.sv'
     translated = files()
-    assert 'sv2lean/Gen/pf_conformance.lean' in translated
-    shutil.rmtree(str(free / 'sv2lean'))
+    assert 'svlean/Gen/pf_conformance.lean' in translated
+    shutil.rmtree(str(free / 'svlean'))
     subprocess.run(['sh', 'command.sh'], cwd=str(free), check=True)
     assert files() == translated
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_checked_in_proofs_are_accepted_for_every_legal_width(tmp_path):
     run = Run(tmp_path)
     rc, out = run.lean('prove')
@@ -109,7 +109,7 @@ def test_checked_in_proofs_are_accepted_for_every_legal_width(tmp_path):
     assert {o.get('config') for o in report['obligations']} - {None} == {'free'}
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_a_wrong_rtl_bit_is_not_accepted_while_the_spec_is_unchanged(tmp_path):
     run = Run(tmp_path)
     run.mutate('rtl/cc_binary_to_gray.sv', 'assign z_o   = a_i ^ a_ext[Width:1];',
@@ -121,7 +121,7 @@ def test_a_wrong_rtl_bit_is_not_accepted_while_the_spec_is_unchanged(tmp_path):
     assert statuses(report)['conformance'] != 'PROVEN'
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_a_changed_legality_invalidates_the_proofs(tmp_path):
     """The propositions are regenerated from the spec on every run: a proof of the old ones does
     not prove the new ones."""
@@ -132,7 +132,7 @@ def test_a_changed_legality_invalidates_the_proofs(tmp_path):
     assert run.report()['claim'] == UNVERIFIED
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_the_scaffold_and_a_missing_proof_are_not_accepted(tmp_path):
     run = Run(tmp_path)
     assert run.lean('prepare')[0] == 0
@@ -148,10 +148,10 @@ def test_the_scaffold_and_a_missing_proof_are_not_accepted(tmp_path):
     assert statuses(run.report())['conformance'] == 'MISSING'
 
 
-@pytest.mark.sv2lean_only
+@pytest.mark.svlean_only
 def test_a_sequential_ip_is_skipped(tmp_path):
-    run = FixtureRun(tmp_path, 'counter', 'fixture_counter', 'sv2lean')
+    run = FixtureRun(tmp_path, 'counter', 'fixture_counter', 'svlean')
     rc, out = run.run('prove', run.dut, '--scope', run.scope, '--flist', run.flist,
-                      '--builddir', run.builddir, '--backend', 'sv2lean', '--sv2lean', SV2LEAN)
+                      '--builddir', run.builddir, '--backend', 'svlean', '--svlean', SVLEAN)
     assert rc == 0
-    assert 'skipped: the sv2lean backend does not check sequential IPs' in out
+    assert 'skipped: the svlean backend does not check sequential IPs' in out

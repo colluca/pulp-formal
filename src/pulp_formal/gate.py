@@ -52,7 +52,7 @@ class Job:
     backend: str = backends.DEFAULT
     jasper: list = dataclasses.field(default_factory=lambda: ['jg'])  # command, split
     binding: str = backends.CONCRETE
-    sv2lean: list = dataclasses.field(default_factory=lambda: ['sv2lean'])  # command, split
+    svlean: list = dataclasses.field(default_factory=lambda: ['svlean'])  # command, split
     lake: list = dataclasses.field(default_factory=lambda: ['lake'])  # command, split
     proof_dir: str = None  # of Proofs.lean; None for lean_proofs/ next to the scope file
     action: str = 'prove'  # or 'prepare': the Lean propositions and a proof scaffold, no proof

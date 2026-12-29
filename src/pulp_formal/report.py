@@ -23,7 +23,7 @@ MISSING = 'MISSING'          # expected but not run
 # Overall claims, derived only by `Report.claim`.
 # Every obligation is proven for every value of the public parameters, of their declared types,
 # that satisfies the parameter-only assumptions of the canonical spec. Only a free binding (the
-# `sv2lean` backend) can earn it.
+# `svlean` backend) can earn it.
 VERIFIED = 'VERIFIED'
 # Every obligation is proven, but only for the configurations that the scope declares.
 VERIFIED_FOR_DECLARED_CONFIGURATIONS = 'VERIFIED_FOR_DECLARED_CONFIGURATIONS'

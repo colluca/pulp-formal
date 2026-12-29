@@ -30,7 +30,7 @@ NOT_IPS = ('_pkg', '_intf')
 # The state of an IP: the claim of its report, or why it has none.
 NO_SPEC = 'no spec'
 NO_REPORT = 'no report'
-# Without a qualifier, the claim holds for every legal value of the parameters (the `sv2lean`
+# Without a qualifier, the claim holds for every legal value of the parameters (the `svlean`
 # backend).
 STATES = {
     VERIFIED: 'verified',

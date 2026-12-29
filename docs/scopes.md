@@ -37,4 +37,4 @@ Nothing is proven for values outside the grid.
 A parameter that is not listed keeps its default value.
 Without a `parameters` entry, e.g. for an IP that has no parameters, there is a single configuration, named `default`.
 
-The [`sv2lean`](usage.md#backends) backend is an exception: it proves an IP for all legal values of its parameters at once, and therefore does not use the `parameters` entry.
+The [`svlean`](usage.md#backends) backend is an exception: it proves an IP for all legal values of its parameters at once, and therefore does not use the `parameters` entry.
