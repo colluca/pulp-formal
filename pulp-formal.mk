@@ -44,8 +44,7 @@ pulp_formal_test: $(PULP_FORMAL_VENV)/installed
 		$(PULP_FORMAL_VENV)/bin/pytest --backend $(BACKEND)
 
 # The documentation (mkdocs.yml): the pages in docs/ and the reference of the Python package,
-# generated from the docstrings, in $(PULP_FORMAL_BUILDDIR)/pulp_formal_docs. Its links to files
-# go to copies of them in the site; with PULP_FORMAL_DOCS_LOCAL=0, to GitHub instead.
+# generated from the docstrings, in $(PULP_FORMAL_BUILDDIR)/pulp_formal_docs.
 $(PULP_FORMAL_VENV)/docs-installed: $(PULP_FORMAL_VENV)/installed
 	$(PULP_FORMAL_SYNC) --extra test --extra plot --extra docs
 	touch $@
