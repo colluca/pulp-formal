@@ -2,7 +2,13 @@
 
 ## Installation
 
-[uv](https://docs.astral.sh/uv/) installs pulp-formal with the dependencies locked in [`uv.lock`](../uv.lock):
+Install pulp-formal from [PyPI](https://pypi.org/project/pulp-formal/):
+
+```sh
+pip install pulp-formal
+```
+
+To work on pulp-formal itself, install it from its repository with [uv](https://docs.astral.sh/uv/), which uses the dependencies locked in [`uv.lock`](../uv.lock):
 
 ```sh
 uv sync --extra test   # in the root of the repository, creates .venv
@@ -18,7 +24,7 @@ Each backend requires its own tools to be installed:
 |---|---|
 | `yosys` | [Yosys](https://github.com/YosysHQ/yosys) with the [yosys-slang](https://github.com/povik/yosys-slang) plugin, and [SymbiYosys](https://github.com/YosysHQ/sby) |
 | `jasper` | Cadence Jasper, and Yosys with the yosys-slang plugin, to read the design |
-| `svlean` | [SVLean](https://github.com/colluca/svlean), with its Lean package built once (`cd "$(svlean lean-path)" && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
+| `svlean` | [SVLean](https://github.com/colluca/svlean) (`pip install svlean`), with its Lean package built once (`cd "$(svlean lean-path)" && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
 
 Only the `jasper` backend supports [sequential](scopes.md) IPs.
 
