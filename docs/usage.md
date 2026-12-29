@@ -29,7 +29,6 @@ docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/colluca/p
 ```
 
 The command opens a shell in the current directory, mounted at `/work`.
-The licenses of the third-party tools in the image, and where to find their sources, are in `/opt/licenses`.
 
 To build the image yourself, from the [`Dockerfile`](../Dockerfile), run `docker build -t pulp-formal .` at the root of the repository.
 
