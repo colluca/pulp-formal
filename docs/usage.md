@@ -18,7 +18,7 @@ Each backend requires its own tools to be installed:
 |---|---|
 | `yosys` | [Yosys](https://github.com/YosysHQ/yosys) with the [yosys-slang](https://github.com/povik/yosys-slang) plugin, and [SymbiYosys](https://github.com/YosysHQ/sby) |
 | `jasper` | Cadence Jasper, and Yosys with the yosys-slang plugin, to read the design |
-| `svlean` | [SVLean](https://github.com/colluca/svlean), with its Lean package built once (`cd <svlean>/lean && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
+| `svlean` | [SVLean](https://github.com/colluca/svlean), with its Lean package built once (`cd "$(svlean lean-path)" && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
 
 Only the `jasper` backend supports [sequential](scopes.md) IPs.
 
