@@ -20,10 +20,10 @@ idea, which knows nothing of SystemVerilog, and its application to the generated
 
 /-! ## The idea -/
 
-/-- Among the bits `t` from `lo` to `hi - 1`, either there is a one (`found`), and `x` is the
+/-- Among the bits `t` from `lo` to `hi - 1`, either there is a one (`f`), and `x` is the
 position of the first, or there is none, and `x` can be anything. -/
-def First (t : Nat → Bool) (lo hi : Nat) (found : Bool) (x : Nat) : Prop :=
-  if found then lo ≤ x ∧ x < hi ∧ t x = true ∧ ∀ j, lo ≤ j → j < x → t j = false
+def First (t : Nat → Bool) (lo hi : Nat) (f : Bool) (x : Nat) : Prop :=
+  if f then lo ≤ x ∧ x < hi ∧ t x = true ∧ ∀ j, lo ≤ j → j < x → t j = false
   else ∀ j, lo ≤ j → j < hi → t j = false
 
 /-- The first one of a single bit. -/
@@ -32,10 +32,10 @@ theorem First.single (t : Nat → Bool) (k : Nat) : First t k (k + 1) (t k) k :=
 
 /-- The first one of two neighbouring blocks: that of the lower block if it has a one, and that
 of the upper block otherwise. -/
-theorem First.merge {t : Nat → Bool} {lo mid hi : Nat} {f f' : Bool} {x x' : Nat}
-    (lower : First t lo mid f x) (upper : First t mid hi f' x')
+theorem First.merge {t : Nat → Bool} {lo mid hi : Nat} {f' f'' : Bool} {x' x'' : Nat}
+    (lower : First t lo mid f' x') (upper : First t mid hi f'' x'')
     (h1 : lo ≤ mid) (h2 : mid ≤ hi) :
-    First t lo hi (f || f') (if f then x else x') := by
+    First t lo hi (f' || f'') (if f' then x' else x'') := by
   grind [First]
 
 /-- Zeros after a block do not change its first one. -/
@@ -64,8 +64,8 @@ theorem node_lt {l k L : Nat} (hl : l < L) (hk : k < 2 ^ l) : node l k < 2 ^ L -
 
 /-- A tree with `2^L` leaves finds the first one of the bits `t` at its leaves. -/
 theorem tree {t : Nat → Bool} {found : Nat → Bool} {index : Nat → Nat} {L : Nat}
-    (leaf_found : ∀ k, k < 2 ^ L → found (2 ^ L - 1 + k) = t k)
-    (leaf_index : ∀ k, k < 2 ^ L → index (2 ^ L - 1 + k) = k)
+    (leaf_found : ∀ k, k < 2 ^ L → found (node L k) = t k)
+    (leaf_index : ∀ k, k < 2 ^ L → index (node L k) = k)
     (node_found : ∀ n, n < 2 ^ L - 1 → found n = (found (2 * n + 1) || found (2 * n + 2)))
     (node_index : ∀ n, n < 2 ^ L - 1 →
       index n = if found (2 * n + 1) then index (2 * n + 1) else index (2 * n + 2)) :
@@ -79,7 +79,7 @@ theorem tree {t : Nat → Bool} {found : Nat → Bool} {index : Nat → Nat} {L 
       -- A leaf.
       intro l k hl hk
       obtain rfl : l = L := hl
-      rw [node, leaf_found k hk, leaf_index k hk]
+      rw [leaf_found k hk, leaf_index k hk]
       simpa using First.single t k
     | succ h ih =>
       -- A node with two children, for which the claim holds by induction.
@@ -379,10 +379,10 @@ theorem rtl_correct (a : BitVec (W_in_i p)) (c : Choices p) :
   have main := tree (t := a.getLsbD) (found := f.getLsbD)
     (index := fun n => (elemAt (W_cnt_o p) x n).toNat) (L := L)
     (fun k hk => by
-      rw [found _ (by omega), foundDrive_eq z _ _ _ (by omega), ite_eq_right (by omega),
+      rw [node, found _ (by omega), foundDrive_eq z _ _ _ (by omega), ite_eq_right (by omega),
         Nat.add_sub_cancel_left])
     (fun k hk => by
-      rw [index _ (by omega), indexDrive_eq z _ _ _ (by omega), ite_eq_right (by omega),
+      rw [node, index _ (by omega), indexDrive_eq z _ _ _ (by omega), ite_eq_right (by omega),
         Nat.add_sub_cancel_left, BitVec.toNat_ofNat, cnt_width z, Nat.mod_eq_of_lt hk])
     (fun n hn => by
       rw [found n (by omega), foundDrive_eq z _ _ n (by omega), ite_eq_left hn])

@@ -236,7 +236,7 @@ and you'll find that, for a `Width` of 5, the offending input is:
     PI_in_i = 5'b00000;
 ```
 
-There is no one (1) in the input, but the RTL finds one.
+There is no 1 in the input, but the RTL finds one.
 With `Width=5` the tree still has 8 leaves, but we only have 5 input bits: nothing drives `found` for the last three leaves.
 In the proof, an undriven signal can have any value, so also 1.
 If `Width` is a power of two, every leaf has an input bit, which is why our first proof did not see the bug.
@@ -362,96 +362,102 @@ theorem conformance : Propositions.conformance := by
   sorry
 ```
 
+You could have an AI agent generate the proofs from this scaffold.
+
 ### The idea of the proof
 
 For this tutorial we already have a proof, in [`lean_proofs/Proofs.lean`](../examples/tzc/lean_proofs/Proofs.lean).
-In general, you could have an AI agent generate the proof from the scaffold.
+Let's open it and see how it works.
 
-Let's open the proof and see how it works.
-It follows the reasoning of the engineer:
-
-> Every node finds the first one (1) of the leaves below it.
-> This is true for a leaf.
-> And if it is true for the two children of a node, it is true for the node.
-> So it is true for the root, however many levels the tree has.
-
-First, we define what it means to find the first one (1).
-`t` stands for the bits, and we look at those from position `lo` up to, but not including, `hi`:
+First, we define what it means to find the first 1 in a bit vector `t`, from a `lo` bit up to, but not including, a `hi` bit.
+`f` states whether a 1 was found between `lo` and `hi` and `x` says at which position.
+They are all inputs to the following function, which checks whether `f` and `x` are correct, by definition.
 
 <!-- excerpt: lean_proofs/Proofs.lean -->
 ```lean
-def First (t : Nat → Bool) (lo hi : Nat) (found : Bool) (x : Nat) : Prop :=
-  if found then lo ≤ x ∧ x < hi ∧ t x = true ∧ ∀ j, lo ≤ j → j < x → t j = false
+def First (t : Nat → Bool) (lo hi : Nat) (f : Bool) (x : Nat) : Prop :=
+  if f then lo ≤ x ∧ x < hi ∧ t x = true ∧ ∀ j, lo ≤ j → j < x → t j = false
   else ∀ j, lo ≤ j → j < hi → t j = false
 ```
 
-If `found` is set, `x` is the position of a one, and all bits before it are 0.
-Otherwise all bits are 0, and `x` can be anything, as in the spec.
+If `f` is set, there must be a 1 in position `x`, and all bits from `lo` up to it must be 0.
+Otherwise all bits from `lo` up to `hi` must be 0, and `x` can be anything, as in the spec.
 
 The heart of the proof is what a node does with its two children:
 
 <!-- excerpt: lean_proofs/Proofs.lean -->
 ```lean
-theorem First.merge {t : Nat → Bool} {lo mid hi : Nat} {f f' : Bool} {x x' : Nat}
-    (lower : First t lo mid f x) (upper : First t mid hi f' x')
+theorem First.merge {t : Nat → Bool} {lo mid hi : Nat} {f' f'' : Bool} {x' x'' : Nat}
+    (lower : First t lo mid f' x') (upper : First t mid hi f'' x'')
     (h1 : lo ≤ mid) (h2 : mid ≤ hi) :
-    First t lo hi (f || f') (if f then x else x') := by
+    First t lo hi (f' || f'') (if f' then x' else x'') := by
   grind [First]
 ```
 
-A theorem lists its hypotheses in parentheses, and its claim after the colon.
-Here, the hypotheses are that `f` and `x` give the first one of a block of bits, and `f'` and `x'` that of the next block.
-The claim is that `f || f'` and `if f then x else x'` give that of both blocks together.
-These are exactly the two assignments of `g_nodes` in the RTL.
+A theorem first lists its inputs, which can have any value, and its hypotheses.
+Its claim follows after the colon.
+Here, the inputs are in curly braces, which means that Lean infers them, in this case from the hypotheses.
+The hypotheses are that `f'` and `x'` give the first one of a block of bits (`lo` to `mid`), and `f''` and `x''` that of the next block (`mid` to `hi`).
+The claim is that `f' || f''` and `if f' then x' else x''` respectively give the `f` bit and `x` position of both blocks combined (`lo` to `hi`).
+These two expressions have the same form as the assignments each node makes in the RTL, in the `g_nodes` loop of [`dut.sv`](../examples/tzc/dut.sv):
+
+<!-- excerpt: dut.sv -->
+```systemverilog
+assign found[n] = found[2*n+1] | found[2*n+2];
+assign index[n] = found[2*n+1] ? index[2*n+1] : index[2*n+2];
+```
+
+`f'` and `x'` correspond to the `found` and `index` of the first child, and `f''` and `x''` to those of the second.
 
 What follows `by` is the proof.
 `grind` is one of Lean's tactics, i.e., programs that search for a proof.
 Given the definition of `First`, it goes through all the cases by itself.
 
-Now to the whole tree:
+What we have to prove next is that the tree does this at every node: if both children correctly report the first 1 of their own block, the parent node correctly reports the first 1 of the two blocks combined.
+Going up from the leaves, it follows that the root correctly reports the first 1 of all leaves.
+
+To enumerate the nodes of the tree, we use their indexes, as assigned in the figure of the [tree](#the-ip).
+`node l k` is the number of the `k`-th node of level `l`, where level 0 is the root and `k` counts from 0:
+
+<!-- excerpt: lean_proofs/Proofs.lean -->
+```lean
+def node (l k : Nat) : Nat := 2 ^ l - 1 + k
+```
+
+Now we can state the theorem about the whole tree:
 
 <!-- excerpt: lean_proofs/Proofs.lean -->
 ```lean
 theorem tree {t : Nat → Bool} {found : Nat → Bool} {index : Nat → Nat} {L : Nat}
-    (leaf_found : ∀ k, k < 2 ^ L → found (2 ^ L - 1 + k) = t k)
-    (leaf_index : ∀ k, k < 2 ^ L → index (2 ^ L - 1 + k) = k)
+    (leaf_found : ∀ k, k < 2 ^ L → found (node L k) = t k)
+    (leaf_index : ∀ k, k < 2 ^ L → index (node L k) = k)
     (node_found : ∀ n, n < 2 ^ L - 1 → found n = (found (2 * n + 1) || found (2 * n + 2)))
     (node_index : ∀ n, n < 2 ^ L - 1 →
       index n = if found (2 * n + 1) then index (2 * n + 1) else index (2 * n + 2)) :
     First t 0 (2 ^ L) (found 0) (index 0) := by
 ```
 
-The four hypotheses are the four assignments of the RTL, for a tree with `L` levels below the root.
-The claim is that the root, node 0, has the first one of all `2 ^ L` leaves.
+The theorem is about a tree with `L` levels, which has `2 ^ L` leaves and `2 ^ L - 1` other nodes.
+The leaves are the nodes of level `L`, so leaf `k` is `node L k`, and `t k` is its input bit.
 
-Its proof first shows the engineer's claim, for every node.
-A node of height `h` has `2 ^ h` leaves below it, and `node l k` is the number of the `k`-th node of level `l`:
+`found` and `index` are functions that calculate `f` and `x`, as defined above, for each node.
+That is, `found n` states whether there is a one among the leaves below node `n`, and `index n` at which position the first one is.
 
-<!-- excerpt: lean_proofs/Proofs.lean -->
-```lean
-have block : ∀ h l k, l + h = L → k < 2 ^ l →
-    First t (k * 2 ^ h) ((k + 1) * 2 ^ h) (found (node l k)) (index (node l k)) := by
-  intro h
-  induction h with
-  | zero =>
-    ...
-    rw [node, leaf_found k hk, leaf_index k hk]
-    simpa using First.single t k
-  | succ h ih =>
-    ...
-    have lower := ih (l + 1) (2 * k) (by omega) (by omega)
-    have upper := ih (l + 1) (2 * k + 1) (by omega) (by omega)
-    have both := lower.merge upper (Nat.mul_le_mul_right _ (by omega))
-      (Nat.mul_le_mul_right _ (by omega))
-    ...
-```
+The hypotheses state how the functions calculate their results:
 
-This is an induction on the height, with the two cases of the engineer:
+- `leaf_found`: a leaf finds a one if its input bit is 1.
+- `leaf_index`: the index of leaf `k` is its own position, `k`, in the vector `t`.
+- `node_found`: any other node `n` finds a 1 if one of its children, `2 * n + 1` and `2 * n + 2`, finds one.
+- `node_index`: its index is that of the lower child if that has found a 1, and that of the upper child otherwise.
 
-- `zero` is a leaf. `rw` replaces its `found` and `index` with what the hypotheses say they are, and `First.single` is the theorem for a single bit.
-- `succ` is a node of height `h + 1`. The induction hypothesis `ih` says that the claim holds for all nodes of height `h`, so in particular for its two children, `lower` and `upper`. `merge` puts them together. `omega` is another tactic, which proves the arithmetic on the side.
+For now, we take these for granted, and later show that they hold for the RTL.
 
-The root is the node of height `L`, which completes the proof.
+The claim is about the root, node 0.
+It says that `found 0` tells whether there is a one among all leaves, from 0 up to `2 ^ L`, and if so, `index 0` is the position of the first.
+These are the two values that the IP outputs: `cnt_o` is the index of the root, and `empty_o` is the inverse of `found 0`.
+
+We do not go through its proof here.
+It is by induction, from the leaves up to the root, and uses `First.merge` at every node to combine the results of its two children.
 
 ### From the idea to the generated programs
 
@@ -460,7 +466,8 @@ The rest of the file, more than 400 lines, shows that this is what the generated
 We only look at its main steps.
 
 **The RTL is such a tree.**
-`foundDrive_eq` shows that the drivers of `found` are what `tree` asks for, and `indexDrive_eq` does the same for `index`:
+`foundDrive_eq` shows that the drivers of the `found` signal in the RTL calculate what `tree` asks of the `found` function, in the hypotheses `leaf_found` and `node_found`.
+`indexDrive_eq` does the same for `index`:
 
 <!-- excerpt: lean_proofs/Proofs.lean -->
 ```lean
@@ -471,11 +478,10 @@ theorem foundDrive_eq (a : BitVec (W_in_i p)) (x : BitVec (W_found p)) (m : Nat)
       else a.getLsbD (m - (2 ^ L - 1)) := by
 ```
 
-`getLsbD m` is bit `m` of a vector, or 0 beyond its end.
-So the last line covers both branches for the leaves, `g_input` and the `g_unused` that we had forgotten.
-Most of the work is to show that no index overflows its 32 bits, and that each iteration of the generate loops writes a different node.
+The left side of the equation is the bit that the RTL drives on `found` for node `m`, given the input `a` and the bits `x` of `found`, from which it reads those of the children.
+The right side is what the hypotheses of `tree` ask for: the OR of the two children if the node has any (`node_found`), and the input bit if it is a leaf (`leaf_found`).
 
-With these equations, `rtl_correct` applies `tree` to the outputs of `run`:
+With these equations, `rtl_correct` applies `tree` to the outputs of `run`, proving that the module computes the right `f` (the inverse of `empty_o`) and `x` (`cnt_o`) for the whole input:
 
 <!-- excerpt: lean_proofs/Proofs.lean -->
 ```lean
@@ -486,11 +492,11 @@ theorem rtl_correct (a : BitVec (W_in_i p)) (c : Choices p) :
 
 **The spec finds the first one, too.**
 `spec_correct` makes the same claim about the spec.
-It is another induction, on the iterations of the loop: after `i` of them, the spec has the first one of the first `i` bits.
-The next bit is a block of its own, so the step is `First.merge` again.
+It is another induction, on the iterations of the loop: after `i` of them, the spec has the first 1 of the first `i` bits.
+The next bit is a block of its own, so it uses `First.merge` again.
 
 **So they are equal.**
-A block of bits has only one first one:
+If two pairs of `f` and `x` satisfy `First` for the same block of bits, then their `f` are equal, and so are their `x` if there is a 1:
 
 <!-- excerpt: lean_proofs/Proofs.lean -->
 ```lean
@@ -501,7 +507,6 @@ theorem First.unique {t : Nat → Bool} {lo hi : Nat} {f f' : Bool} {x x' : Nat}
 
 The theorem `conformance` concludes from this that `empty_o` of the RTL and of the spec are the same, and so is `cnt_o` if there is a one.
 If there is none, the care mask makes the assertion on `cnt_o` true.
-What remains is `wf`, and the statements for the other obligations, which are short.
 
 ### Checking the proof
 
@@ -512,13 +517,37 @@ pulp-formal prove dut --spec spec --backend sv2lean --scope scope.yaml --flist s
 The output of the command shows that the claim is now `VERIFIED`, without a list of configurations.
 It holds for **all** parameter values that the spec declares legal, i.e., for every width from 2 to 2<sup>30</sup>.
 
-However complex the proof may be, we do not have to trust it or review it, because the Lean kernel verifies it.
-We only have to trust:
+Would it also have caught the bug from Part 1?
+Let's remove the fix from `dut.sv`:
 
-- the spec;
-- pulp-formal, which generates the harnesses;
-- the sv2lean translation;
-- the Lean kernel.
+<!-- patch: dut.sv -->
+```diff
+     if (k < Width) begin : g_input
+       assign found[NumLeaves-1+k] = in_i[k];
+-    end else begin : g_unused
+-      assign found[NumLeaves-1+k] = 1'b0;
+     end
+```
+
+and check the same proof again:
+
+<!-- fails -->
+```sh
+pulp-formal prove dut --spec spec --backend sv2lean --scope scope.yaml --flist sources.f
+```
+
+The proof does not compile anymore: the IP cannot be verified.
+Unlike SymbiYosys, Lean does not give us a counterexample: the errors only say where the proof breaks, though we could ask an AI to generate a counterexample, as we did for the proof.
+
+### Conclusion
+
+However complex the proof may be, we do not have to review it or blindly trust it, it is verified by the Lean kernel.
+What we have to review or trust are:
+
+- the spec,
+- the harnesses generated by pulp-formal,
+- the sv2lean translation,
+- and the Lean kernel.
 
 The tools are the same for every IP, so the effort of reviewing and testing them is shared.
-For a new IP, only its spec has to be reviewed or trusted.
+Only the spec has to be reviewed or trusted for a new IP.
