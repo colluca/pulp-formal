@@ -1,13 +1,29 @@
 # pulp-formal
 
-pulp-formal is a formal verification tool for SystemVerilog IPs. It builds the harnesses that check
-an IP against its spec, and the spec itself, and runs formal tools on them. You describe what an IP
-should do in a spec, and which configurations to check in a scope file. pulp-formal does the rest,
-and reports what has been proven.
+[![ci](https://github.com/colluca/pulp-formal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/colluca/pulp-formal/actions/workflows/ci.yml)
+[![docker](https://github.com/colluca/pulp-formal/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/colluca/pulp-formal/actions/workflows/docker.yml)
 
-Its documentation is in [`docs/`](docs), with a [tutorial](docs/tutorial.md). To build and browse it:
+pulp-formal is a formal verification tool for SystemVerilog IPs.
+You describe what an IP should do in a spec, and which configurations to check in a scope file.
+pulp-formal builds the harnesses that check the IP against its spec, and the spec itself, runs formal tools on them, and reports what has been proven.
 
-```sh
-uv run --extra docs mkdocs serve   # at http://127.0.0.1:8000
-make pulp_formal_docs              # or a static build, to build/pulp_formal_docs, as CI does
-```
+**[Documentation](https://colluca.github.io/pulp-formal/)**
+
+## Getting started
+
+- The [tutorial](https://colluca.github.io/pulp-formal/tutorial/) verifies a small IP step by step, and needs only Docker.
+- [Usage](https://colluca.github.io/pulp-formal/usage/) explains how to install pulp-formal, and run it on your own IPs.
+
+## Status
+
+pulp-formal is under development: it has no releases yet, and anything may change.
+What it supports depends on the [backend](https://colluca.github.io/pulp-formal/usage/#backends), and what a result relies on is explained [at the end of the tutorial](https://colluca.github.io/pulp-formal/tutorial/#conclusion).
+
+## Use of AI
+
+pulp-formal is written with the help of AI (Claude Code), and reviewed by its author.
+The commits that AI contributed to name it as a co-author.
+
+## License
+
+pulp-formal is released under the [Solderpad Hardware License 0.51](LICENSE).

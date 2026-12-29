@@ -2,9 +2,11 @@
 # Solderpad Hardware License, Version 0.51, see LICENSE for details.
 # SPDX-License-Identifier: SHL-0.51
 
-# The tests of pulp-formal that need neither Yosys nor Jasper, among them those of the sv2lean
-# backend, with the latest sv2lean, and the documentation. uv installs both tools from their
-# lockfiles, with Python 3.12 (PULP_FORMAL_PYTHON in pulp-formal.mk).
+# The tests of pulp-formal with the sv2lean backend, and the documentation, which is deployed to
+# https://colluca.github.io/pulp-formal/ from the main branch. uv installs both tools from their
+# lockfiles, with Python 3.12 (PULP_FORMAL_PYTHON in pulp-formal.mk). The tests take the latest
+# sv2lean, so they also run every week, to notice when a change there breaks pulp-formal. The tests
+# with the yosys backend are in docker.yml.
 
 name: ci
 
@@ -13,6 +15,8 @@ on:
     branches:
       - main
   pull_request:
+  schedule:
+    - cron: '0 5 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -46,12 +50,12 @@ jobs:
       # The toolchain changes only with lean-toolchain, so an edit of the Lean sources does
       # not save another copy of it.
       - name: Cache the Lean toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.elan/toolchains
           key: lean-toolchain-${{ hashFiles('sv2lean/lean/lean-toolchain') }}
       - name: Cache the Lean packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: sv2lean/lean/.lake
           key: lean-lake-${{ hashFiles('sv2lean/lean/lean-toolchain', 'sv2lean/lean/lake-manifest.json', 'sv2lean/lean/**/*.lean') }}
@@ -79,4 +83,25 @@ jobs:
           cache-dependency-glob: uv.lock
       # Strict: a broken link or reference in the docstrings fails the build.
       - name: Build the docs
-        run: make pulp_formal_docs
+        run: make pulp_formal_docs PULP_FORMAL_DOCS_LOCAL=0
+      - name: Upload the site
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/pulp_formal_docs
+
+  deploy-docs:
+    name: Deploy the docs
+    needs: docs
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5

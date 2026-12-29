@@ -10,6 +10,8 @@
 
 site_name: pulp-formal
 site_description: Fail-closed formal verification runner and acceptance gate for PULP IPs
+site_url: https://colluca.github.io/pulp-formal/
+repo_url: https://github.com/colluca/pulp-formal
 site_dir: build/docs
 strict: true
 
