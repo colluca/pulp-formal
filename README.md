@@ -19,11 +19,6 @@ pulp-formal builds the harnesses that check the IP against its spec, and the spe
 pulp-formal is under development: it has no releases yet, and anything may change.
 What it supports depends on the [backend](https://colluca.github.io/pulp-formal/usage/#backends), and what a result relies on is explained [at the end of the tutorial](https://colluca.github.io/pulp-formal/tutorial/#conclusion).
 
-## Use of AI
-
-pulp-formal is written with the help of AI (Claude Code), and reviewed by its author.
-The commits that AI contributed to name it as a co-author.
-
 ## License
 
 pulp-formal is released under the [Solderpad Hardware License 0.51](LICENSE).
