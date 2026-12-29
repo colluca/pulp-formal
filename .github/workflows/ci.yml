@@ -1,6 +1,6 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 
 # The tests of pulp-formal with the sv2lean backend, and the documentation, which is deployed to
 # https://colluca.github.io/pulp-formal/ from the main branch. uv installs both tools from their

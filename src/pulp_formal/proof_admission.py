@@ -1,6 +1,6 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 """Admission of Lean proofs: a theorem counts only if the trusted checker accepts it.
 
 The checker owns everything but the proof module: it regenerates the propositions from the current

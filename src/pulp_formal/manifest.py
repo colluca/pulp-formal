@@ -1,6 +1,6 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 """Loading of a manifest: the list of IPs that `prove` and `review` run on in one call.
 
 A manifest is a YAML file with a single key, `ips`, which lists one entry per IP:

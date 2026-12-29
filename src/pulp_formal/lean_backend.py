@@ -1,6 +1,6 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 """The `sv2lean` backend: proofs in Lean, for every value of the parameters at once.
 
 It binds the parameters freely: one job covers every value of the DUT's public parameters, of

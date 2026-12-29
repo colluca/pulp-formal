@@ -21,4 +21,5 @@ What it supports depends on the [backend](https://colluca.github.io/pulp-formal/
 
 ## License
 
-pulp-formal is released under the [Solderpad Hardware License 0.51](LICENSE).
+pulp-formal is released under the [Apache License 2.0](LICENSE).
+The IP in `tests/fixtures/cc_binary_to_gray` is from [common_cells](https://github.com/pulp-platform/common_cells), under the [Solderpad Hardware License 0.51](tests/fixtures/cc_binary_to_gray/LICENSE).

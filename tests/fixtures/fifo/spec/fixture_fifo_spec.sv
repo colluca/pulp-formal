@@ -1,6 +1,6 @@
 // Copyright 2026 ETH Zurich and University of Bologna.
-// Solderpad Hardware License, Version 0.51, see LICENSE for details.
-// SPDX-License-Identifier: SHL-0.51
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
 
 // Executable spec of fixture_fifo: a queue, whose head is `data_o`. `data_o` is unmasked
 // only while the queue holds data. Domain: no push when full, no pop when empty.

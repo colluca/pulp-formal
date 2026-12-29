@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 
 # Collects the license texts of the tools listed in a file such as sources.txt, from their sources
 # and those of their submodules, in a directory for each tool.

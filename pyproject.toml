@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Fail-closed formal verification runner and acceptance gate for PULP IPs"
 readme = "README.md"
 requires-python = ">=3.8"
-license = {text = "SHL-0.51"}
+license = {text = "Apache-2.0"}
 authors = [{name = "ETH Zurich and University of Bologna"}]
 dependencies = [
     "PyYAML>=5.4",

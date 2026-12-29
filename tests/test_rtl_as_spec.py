@@ -1,6 +1,6 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 """End-to-end tests of the gate on the fixture IP declared to be its own spec.
 
 An RTL-as-spec IP is only checked to be a valid spec. It is never reported as verified,

@@ -1,6 +1,6 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 
 # Builds the Docker image, and checks it: runs the tests of pulp-formal with the yosys backend in it,
 # and follows docs/tutorial.md, as a reader would, to check that it shows what its commands give.

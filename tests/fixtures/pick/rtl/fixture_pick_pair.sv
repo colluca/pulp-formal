@@ -1,6 +1,6 @@
 // Copyright 2026 ETH Zurich and University of Bologna.
-// Solderpad Hardware License, Version 0.51, see LICENSE for details.
-// SPDX-License-Identifier: SHL-0.51
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
 
 // Picks the bits `sel_i` and `sel_i + 1` of `d_i` into `z_o[0]` and `z_o[1]`, with two
 // instances of fixture_pick. The upper bit is 0 where it is past the end of `d_i`.

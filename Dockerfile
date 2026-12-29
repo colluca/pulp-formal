@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 
 # An image with pulp-formal, ready to prove IPs with the yosys and sv2lean backends. It has:
 # - Yosys with the slang plugin, SymbiYosys, Yices and Bender, copied from IIC-OSIC-TOOLS
@@ -41,7 +41,7 @@ RUN mkdir -p /opt/yosys/bin /opt/yosys/share /opt/bin \
 # The sources of sv2lean, at the root of this stage, as in a local copy given with
 # --build-context, which replaces this stage.
 FROM scratch AS sv2lean
-ARG SV2LEAN_GIT=https://github.com/colluca/sv2lean.git#82166c1e6217f11a19ad539a180e09d1edbd6248
+ARG SV2LEAN_GIT=https://github.com/colluca/sv2lean.git#36ccb8f0192b2316e70870afec7116d916d89f0a
 ADD ${SV2LEAN_GIT} /
 
 # The license texts of the tools that the image has in binary form, and where to find their sources.

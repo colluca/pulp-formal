@@ -1,6 +1,6 @@
 # Copyright 2026 ETH Zurich and University of Bologna.
-# Solderpad Hardware License, Version 0.51, see LICENSE for details.
-# SPDX-License-Identifier: SHL-0.51
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
 """End-to-end tests of the `sv2lean` backend on `cc_binary_to_gray`, with its free parameter.
 
 They run `pulp-formal prepare` and `prove --backend sv2lean` on a copy of the fixture IP, with its
