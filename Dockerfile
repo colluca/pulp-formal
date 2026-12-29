@@ -41,7 +41,7 @@ RUN mkdir -p /opt/yosys/bin /opt/yosys/share /opt/bin \
 # The sources of SVLean, at the root of this stage, as in a local copy given with
 # --build-context, which replaces this stage.
 FROM scratch AS svlean
-ARG SVLEAN_GIT=https://github.com/colluca/svlean.git#36ccb8f0192b2316e70870afec7116d916d89f0a
+ARG SVLEAN_GIT=https://github.com/colluca/svlean.git#409ccfc31d3c75b3f2cd50e480dc59d9fc82ae6a
 ADD ${SVLEAN_GIT} /
 
 # The license texts of the tools that the image has in binary form, and where to find their sources.
