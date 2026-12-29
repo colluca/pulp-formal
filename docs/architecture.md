@@ -46,7 +46,7 @@ The following table lists all modules:
 | [`yosys_backend`](api/yosys_backend.md) | Proves the harnesses with SymbiYosys, and maps the results to statuses |
 | [`jasper_backend`](api/jasper_backend.md) | Proves the harnesses with Jasper, and maps the results to statuses |
 | [`lean_backend`](api/lean_backend.md) | Translates the harnesses into Lean propositions with sv2lean, for free parameters |
-| [`proof_admission`](api/proof_admission.md) | Decides which Lean theorems count: the proof passes static checks, builds from scratch against freshly generated propositions, proves exactly that proposition using only standard axioms, and leaves the trusted files unchanged |
+| [`proof_admission`](api/proof_admission.md) | Decides which Lean theorems count: the proof passes static checks, builds from scratch against freshly generated propositions, proves exactly that proposition using only standard axioms, is accepted by the Lean kernel a second time, and leaves the trusted files unchanged |
 | [`report`](api/report.md) | Defines the statuses, derives the claim, and writes the report |
 | [`slang`](api/slang.md) | Interfaces with the slang frontend: its file lists, commands, AST and netlists |
 | [`util`](api/util.md) | Runs external tools |

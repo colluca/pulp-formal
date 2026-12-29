@@ -229,16 +229,11 @@ class LeanBackend(Backend):
                         for m in todo})
             return res, cov
         trusted = sorted(workspace.glob('Gen/*.lean')) + [workspace / 'Propositions.lean']
-        # The semantics and the audit, with their compiled modules in their own packages.
-        for root, mods in ((lean_dir, ['SVCore'] + ['SVCore.' + f.stem for f in sorted(
-                lean_dir.glob('SVCore/*.lean'))]),
-                           (lean_dir / '.lake' / 'packages' / 'asiclib', ['ASIClib.Audit'])):
-            for mod in mods:
-                rel = Path(*mod.split('.'))
-                src = [d / rel.with_suffix('.lean') for d in (root, root / 'lean')]
-                trusted += [f for f in src if f.is_file()]
-                build = root / '.lake' / 'build' / 'lib' / 'lean'
-                trusted.append(build / rel.with_suffix('.olean'))
+        # The semantics, with their compiled modules in their own package.
+        for mod in ['SVCore'] + ['SVCore/' + f.stem for f in sorted(
+                lean_dir.glob('SVCore/*.lean'))]:
+            trusted += [lean_dir / (mod + '.lean'),
+                        lean_dir / '.lake' / 'build' / 'lib' / 'lean' / (mod + '.olean')]
         proof = proof_dir(job) / 'Proofs.lean'
         verdicts = proof_admission.admit(
             workspace, proof, [('Proofs.' + t, 'Propositions.' + t) for _, t in names], trusted,

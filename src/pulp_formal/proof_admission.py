@@ -5,22 +5,29 @@
 
 The checker owns everything but the proof module: it regenerates the propositions from the current
 sources (sv2lean, then `lean_backend`), builds them in a fresh workspace against the pinned
-semantic library (SVCore) and ASIClib, and only then adds the proof module. A required theorem
-is accepted when:
+semantic library (SVCore), and only then adds the proof module. A required theorem is accepted
+when:
 
 1. the proof module passes the static checks below (imports, forbidden commands);
-2. the module compiles, with the kernel checking every declaration;
-3. ASIClib's pure audit (`#asiclib_audit_pure`) finds the theorem, finds its type
-   definitionally equal to the proposition, and finds only the approved axioms (`propext`,
-   `Quot.sound`, `Classical.choice`) and no compiled evaluation in its dependency closure;
-4. the trusted sources, and their compiled `.olean` files, are byte-identical before the
-   proof module is built and after the audit, so the proof saw, and left, the propositions the
+2. the module compiles;
+3. the audit (`audit.lean`) finds the theorem, finds its type definitionally equal to the
+   proposition, and finds only the approved axioms (`propext`, `Quot.sound`,
+   `Classical.choice`) in everything it depends on. In particular, it finds no `sorry` and no
+   compiled evaluation;
+4. `leanchecker`, which comes with Lean, accepts the module: it passes every declaration of the
+   compiled module to the kernel again;
+5. the trusted sources, and their compiled `.olean` files, are byte-identical before the
+   proof module is built and after the checks, so the proof saw, and left, the propositions the
    checker generated.
 
-What this does not do: isolate the proof module's elaboration from the machine (metaprograms
-run with the user's rights; the static checks are defence in depth, not a sandbox), or replay
-the declarations in an independent checker (e.g. SafeVerify). Results are sound against a
-mistaken or careless proof author, not an adversarial one.
+A proof module can define its own commands, and use them to add a theorem that the kernel never
+saw, or to change what other commands do. So steps 3 and 4 run in processes of their own, which
+only read the compiled module.
+
+What this does not do is isolate the machine from the proof module, which can run code with the
+user's rights while it compiles, and so change the tools themselves. The static checks refuse the
+usual ways to do so, but they are not a sandbox: check proofs from a source that you do not trust
+in a container.
 """
 
 import hashlib
@@ -47,6 +54,8 @@ FORBIDDEN = [
     (re.compile(r'\bnative_decide\b'), 'native_decide'),
     (re.compile(r'set_option\s+(debug|trust|maxRecDepth\s+\d{7,})'), 'set_option debug/trust'),
 ]
+# The audit of the compiled proof module, a Lean script.
+AUDIT = Path(__file__).resolve().parent / 'audit.lean'
 APPROVED_AXIOMS = ('propext', 'Quot.sound', 'Classical.choice')
 
 
@@ -111,56 +120,40 @@ def admit(workspace, proof, theorems, trusted, lake, timeout, env=None):
         errors = [l for l in out.splitlines() if 'error' in l][:5]
         return every(ERROR, 'the proof module does not compile: ' + ' | '.join(errors),
                      str(log_dir / 'build.log'))
-    audit = ['import Proofs', 'import Propositions', 'import ASIClib.Audit', '']
-    lines = {}
-    for thm, proposition in theorems:
-        lines[len(audit) + 1] = thm
-        audit.append('#asiclib_audit_pure {} : {}'.format(thm, proposition))
-    (workspace / 'Audit.lean').write_text('\n'.join(audit) + '\n')
-    rc, out = run_cmd(lake + ['env', 'lean', '--json', 'Audit.lean'], workspace, timeout, env)
+    shutil.copy(str(AUDIT), str(workspace / 'Audit.lean'))
+    rc, out = run_cmd(lake + ['env', 'lean', '--run', 'Audit.lean'] +
+                      [name for pair in theorems for name in pair], workspace, timeout, env)
     (log_dir / 'audit.log').write_text(out)
+    replay_rc, replay = run_cmd(lake + ['env', 'leanchecker', 'Proofs'], workspace, timeout, env)
+    (log_dir / 'leanchecker.log').write_text(replay)
     after = fingerprint(list(trusted) + oleans)
     if after != before:
         changed = sorted(set(before.items()) ^ set(after.items()))
         return every(ERROR, 'trusted files changed while the proof was built: {}'.format(
             sorted({p for p, _ in changed})), str(log_dir / 'audit.log'))
-    if rc is None:
-        return every(TIMEOUT, 'the audit did not finish within {} s'.format(timeout),
-                     str(log_dir / 'audit.log'))
-    verdicts = {t: [] for t, _ in theorems}
-    for line in out.splitlines():
-        try:
-            msg = json.loads(line)
-        except ValueError:
-            continue
-        thm = lines.get(msg.get('pos', {}).get('line'))
-        if thm is not None:
-            verdicts[thm].append(msg)
+    for code, what, log in ((rc, 'audit', 'audit.log'),
+                            (replay_rc, 'check with leanchecker', 'leanchecker.log')):
+        if code is None:
+            return every(TIMEOUT, 'the {} did not finish within {} s'.format(what, timeout),
+                         str(log_dir / log))
+    if rc != 0:
+        return every(ERROR, 'the audit failed: ' + out.strip()[-500:], str(log_dir / 'audit.log'))
+    if replay_rc != 0:
+        return every(ERROR, 'the kernel does not accept the compiled proof module: ' +
+                     replay.strip()[-500:], str(log_dir / 'leanchecker.log'))
+    verdicts = {v['theorem']: v for v in map(json.loads, out.splitlines())}
     results = {}
     for thm, proposition in theorems:
-        msgs = verdicts[thm]
-        ok = [m for m in msgs if m['severity'] == 'information' and
-              m['data'].startswith('ASICLIB_AUDIT_OK ')]
-        errors = [m['data'] for m in msgs if m['severity'] == 'error']
-        ev = str(log_dir / 'audit.log')
-        if ok and not errors:
-            axioms = re.search(r'axioms=\[(.*)\]', ok[0]['data']).group(1)
-            axioms = [a for a in axioms.split(',') if a]
-            unapproved = [a for a in axioms if a not in APPROVED_AXIOMS]
-            if unapproved or 'compiled=false' not in ok[0]['data']:
-                results[thm] = {'status': ERROR, 'evidence': ev, 'axioms': axioms,
-                                'detail': 'audit inconsistent: {}'.format(ok[0]['data'])}
-                continue
-            results[thm] = {'status': PROVEN, 'evidence': ev, 'axioms': axioms,
-                            'detail': '{} proves {}; axioms {}'.format(
-                                thm, proposition, axioms or 'none')}
-        elif any('Unknown constant' in e or 'unknown constant' in e for e in errors):
-            results[thm] = {'status': MISSING, 'evidence': ev, 'axioms': None,
-                            'detail': 'the proof module has no theorem {}'.format(thm)}
-        else:
-            results[thm] = {'status': MISSING, 'evidence': ev, 'axioms': None,
-                            'detail': 'not accepted: {}'.format(' | '.join(errors) or
-                                                              'no verdict from the audit')}
+        axioms = verdicts[thm].get('axioms')
+        problem = verdicts[thm].get('error')
+        unapproved = [a for a in axioms or [] if a not in APPROVED_AXIOMS]
+        if unapproved:
+            problem = '{} depends on the axioms {}'.format(thm, unapproved)
+        results[thm] = {
+            'status': MISSING if problem else PROVEN, 'evidence': str(log_dir / 'audit.log'),
+            'axioms': axioms,
+            'detail': 'not accepted: ' + problem if problem else '{} proves {}; axioms {}'.format(
+                thm, proposition, axioms or 'none')}
     return results
 
 

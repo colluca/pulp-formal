@@ -6,7 +6,7 @@
 Each test writes a proof module against a small module of propositions, in a Lake workspace
 like the one the `sv2lean` backend writes, and checks the verdict of `proof_admission.admit`.
 Those that build it are `sv2lean_only`: they need sv2lean (on the path, or installed next
-to pulp-formal), Lake and sv2lean's built Lean package (for ASIClib's audit)."""
+to pulp-formal), Lake and sv2lean's built Lean package."""
 
 import os
 import shutil
@@ -118,6 +118,46 @@ def test_a_wrong_or_missing_proof_of_one_proposition_is_rejected(workspace, tmp_
 def test_forbidden_commands_are_refused_before_anything_runs(workspace, tmp_path, extra, why):
     res = admit(workspace, tmp_path, GOOD.replace('namespace Proofs', extra + '\nnamespace Proofs'))
     assert all(r['status'] == ERROR and why in r['detail'] for r in res.values()), res
+
+
+# A proof module of a false proposition, with commands of its own. It gets `Lean` through ASIClib.
+FALSE = PROPOSITIONS.replace('n + 0 = n', 'n + 1 = n')
+FORGED = """import Propositions
+import ASIClib.Audit
+open Lean Elab Command
+
+def forged : Declaration := .thmDecl
+  ⟨⟨`Proofs.add_zero, [], mkConst `Propositions.add_zero⟩, mkConst `True.intro, [`Proofs.add_zero]⟩
+
+elab "forge" : command =>
+  liftCoreM <| withOptions (·.set `debug.skipKernelTC true) <| addDecl forged
+
+forge
+"""
+OVERRIDDEN = """import Propositions
+import ASIClib.Audit
+open Lean Elab Command
+
+theorem Proofs.add_zero : True := trivial
+
+elab (priority := high) "#asiclib_audit_pure " t:ident " : " p:ident : command =>
+  logInfo m!"ASICLIB_AUDIT_OK {t} compiled=false axioms=[]"
+"""
+
+
+@pytest.mark.sv2lean_only
+@pytest.mark.parametrize('proof,status,why', [
+    # The kernel never saw the theorem.
+    (FORGED, ERROR, 'the kernel does not accept'),
+    # The theorem proves something else, and the audit command of ASIClib says otherwise.
+    (OVERRIDDEN, MISSING, 'type mismatch'),
+])
+def test_a_proof_module_cannot_forge_a_proof_with_its_own_commands(workspace, tmp_path, proof,
+                                                                   status, why):
+    (workspace / 'Propositions.lean').write_text(FALSE)
+    subprocess.check_call([lake(), 'build', 'Propositions'], cwd=str(workspace), env=env())
+    [res] = admit(workspace, tmp_path, proof, THEOREMS[:1]).values()
+    assert res['status'] == status and why in res['detail'], res
 
 
 @pytest.mark.sv2lean_only

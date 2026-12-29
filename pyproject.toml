@@ -40,7 +40,7 @@ fallback_version = "0.0.0"
 where = ["src"]
 
 [tool.setuptools.package-data]
-pulp_formal = ["scope.schema.json"]
+pulp_formal = ["audit.lean", "scope.schema.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
