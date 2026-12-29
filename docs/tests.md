@@ -10,6 +10,9 @@ Most fixture IPs have no Lean proofs, so with `--backend sv2lean` the tests on t
 The Lean tests run on `cc_binary_to_gray`.
 They need Lake, and [sv2lean](usage.md#backends) with its Lean package built: it must be on the path, or given to `make` as `SV2LEAN=<sv2lean>/.venv/bin/sv2lean`.
 
+CI runs the tests with the `yosys` and `sv2lean` backends, and checks that the commands in the [tutorial](tutorial.md) work as shown.
+It does not run those with `jasper`, which needs a license.
+
 The tests use their own fixture IPs, in [`tests/fixtures/`](../tests/fixtures).
 They check that the runner proves correct designs, and rejects:
 

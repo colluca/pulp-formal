@@ -1,0 +1,76 @@
+# Copyright 2026 ETH Zurich and University of Bologna.
+# Solderpad Hardware License, Version 0.51, see LICENSE for details.
+# SPDX-License-Identifier: SHL-0.51
+
+# Builds the Docker image, and checks it: runs the tests of pulp-formal with the yosys backend in it,
+# and follows docs/tutorial.md, as a reader would, to check that it shows what its commands give.
+# From the main branch, it then publishes the image as ghcr.io/colluca/pulp-formal.
+
+name: docker
+
+on:
+  push:
+    branches:
+      - main
+    paths: &paths
+      - .github/workflows/docker.yml
+      - Dockerfile
+      - docker/**
+      - docs/tutorial.md
+      - examples/**
+      - pulp-formal.mk
+      - pyproject.toml
+      - src/**
+      - tests/**
+      - uv.lock
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      # The image that the Dockerfile copies Yosys from takes 16.5 GB. It is only pulled if the
+      # layers with Yosys are not in the cache.
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build the image (docker build)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          tags: pulp-formal
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha
+      - name: Run the tests (yosys backend)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" pulp-formal \
+            bash -c 'cp -r /src pulp-formal && make -C pulp-formal pulp_formal_test BACKEND=yosys'
+      - name: Follow the tutorial (run_tutorial.py)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" pulp-formal \
+            bash -c 'cp -r /src/docs /src/examples /src/tests . && python3 tests/run_tutorial.py'
+      - name: Log in to the GitHub container registry
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish the image (docker push)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          for tag in latest "$GITHUB_SHA"; do
+            docker tag pulp-formal "ghcr.io/colluca/pulp-formal:$tag"
+            docker push "ghcr.io/colluca/pulp-formal:$tag"
+          done

@@ -20,14 +20,18 @@ Each backend requires its own tools to be installed:
 | `jasper` | Cadence Jasper, and Yosys with the yosys-slang plugin, to read the design |
 | `sv2lean` | [sv2lean](https://github.com/colluca/sv2lean), with its Lean package built once (`cd <sv2lean>/lean && lake build`), and Lake from [elan](https://github.com/leanprover/elan) |
 
-We provide a Docker image built from the [`Dockerfile`](../Dockerfile) at the root of the repository, which installs pulp-formal with the `yosys` and `sv2lean` backends.
+Only the `jasper` backend supports [sequential](scopes.md) IPs.
+
+We provide a Docker image, which has pulp-formal with the `yosys` and `sv2lean` backends:
 
 ```sh
-docker build -t pulp-formal .
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" pulp-formal
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/colluca/pulp-formal
 ```
 
-The second command opens a shell in the current directory, mounted at `/work`.
+The command opens a shell in the current directory, mounted at `/work`.
+The licenses of the third-party tools in the image, and where to find their sources, are in `/opt/licenses`.
+
+To build the image yourself, from the [`Dockerfile`](../Dockerfile), run `docker build -t pulp-formal .` at the root of the repository.
 
 ## Usage
 

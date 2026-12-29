@@ -1,0 +1,14 @@
+# The third-party tools that the Docker image has in binary form, with their licenses and the
+# sources that they are built from. Their license texts are in /opt/licenses in the image.
+#
+# All but elan are built by IIC-OSIC-TOOLS, from the revisions in _build/tool_metadata.yml of its
+# release 2026.12 (https://github.com/iic-jku/iic-osic-tools).
+#
+# Tool       License              Repository                                  Revision
+yosys        ISC                  https://github.com/YosysHQ/yosys            b4c586fd37d0ec61bb38fc1a85fd6a2fde48fcd1
+yosys-slang  ISC                  https://github.com/povik/yosys-slang        14669eadab045dd8044d36173311475edf9f67d7
+sby          ISC                  https://github.com/YosysHQ/sby              79fc9eddca5e33a28cc2f2cd19c9825efd9a7255
+yices2       BSD-3-Clause         https://github.com/SRI-CSL/yices2           cd05ca56837aed1325b1b3b56f023c0ef0b442f8
+bender       Apache-2.0-or-MIT    https://github.com/pulp-platform/bender     e80020910fc91fd223dd64a240fd3bd5fb607b9d
+uv           Apache-2.0-or-MIT    https://github.com/astral-sh/uv             4beab086383cda16c11141168a697f9ef11197db
+elan         Apache-2.0-or-MIT    https://github.com/leanprover/elan          36ddaff586712bd1b667caf5ee2a55137eb5a89a

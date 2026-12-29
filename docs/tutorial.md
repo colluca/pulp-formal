@@ -10,17 +10,16 @@ The tutorial is divided into two parts:
 ## Setup
 
 Everything runs in pulp-formal's [Docker image](usage.md#backends).
-Clone pulp-formal, build the image, and open a shell in it:
+Clone pulp-formal, and open a shell in the image:
 
 <!-- skip -->
 ```sh
 git clone https://github.com/colluca/pulp-formal.git
 cd pulp-formal
-docker build -t pulp-formal .
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" pulp-formal
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/colluca/pulp-formal
 ```
 
-The base image is large, so the first build takes a while.
+The image is large, so it takes a while to download the first time.
 
 The container mounts the repository under `/work`, so you can edit files on your machine, with your own editor.
 In the shell of the container, go to the directory of our example:
@@ -277,7 +276,7 @@ In Part 2 we formalize this reasoning and verify the IP for arbitrary parameter 
 ## Part 2: sv2lean
 
 [Lean](https://lean-lang.org) is a popular programming language for stating theorems and verifying proofs.
-[sv2lean](https://github.com/colluca/sv2lean/blob/main/docs/index.md) translates SystemVerilog to Lean **before elaboration**, so the parameters remain symbolic.
+[sv2lean](https://colluca.github.io/sv2lean/) translates SystemVerilog to Lean **before elaboration**, so the parameters remain symbolic.
 It does not come with a solver for automatically generating proofs: which is left to an engineer or to AI.
 
 The `sv2lean` backend therefore works [in two phases](usage.md#single-phase-and-two-phase-backends): `prepare` generates the statements to prove, and `prove` checks their proofs.
@@ -332,7 +331,7 @@ let found_5 := Op.bitWrite true s_2 n
     (Op.bitRead true found_1 (Op.add (Op.mul (Op.const 32 2) n) (Op.const 32 2))))
 ```
 
-The documentation of sv2lean explains how the [translation](https://github.com/colluca/sv2lean/blob/main/docs/translation.md) works.
+The documentation of sv2lean explains how the [translation](https://colluca.github.io/sv2lean/translation/) works.
 
 Each harness becomes a statement to prove.
 For `conformance`, this can be found in `pf_conformance.lean`:
@@ -351,7 +350,7 @@ def prove_objective : Prop :=
 It reads: for all parameters `p` that satisfy the assumption `legal_width` of the spec, and for all inputs `i`, both assertions of the harness hold.
 The first `∀` is what we could not have in Part 1.
 
-The sv2lean documentation explains the other two elements of the statement, the [choices](https://github.com/colluca/sv2lean/blob/main/docs/translation.md#procedural-code-and-choices) `c` and the [well-formedness](https://github.com/colluca/sv2lean/blob/main/docs/translation.md#well-formedness) condition `wf p`.
+The sv2lean documentation explains the other two elements of the statement, the [choices](https://colluca.github.io/sv2lean/translation/#procedural-code-and-choices) `c` and the [well-formedness](https://colluca.github.io/sv2lean/translation/#well-formedness) condition `wf p`.
 
 Finally, `prepare` generates a scaffold for the proofs, `build/dut/free/Proofs.scaffold.lean`.
 It has a theorem for each statement, with `sorry`, Lean's placeholder for a missing proof, where the proof should go:
